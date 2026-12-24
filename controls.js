@@ -1,0 +1,164 @@
+function stopWatch(){clearInterval(timer);watch=null}
+function replaceTeam(team,source,live=false){
+  const old=active(0)
+  game.team=team.map(m=>makeMon(m.species,m.level,m))
+  game.index[0]=live?Math.max(0,team.findIndex(m=>m.species===old.species)):0
+  game.source=source
+  scaleTeam()
+  if(!live)close()
+  render()
+  toast(source+' · '+team.length+' Pokémon loaded')
+}
+function showError(e){
+  if(e.name==='AbortError')return
+  if(!modal.open)imports()
+  modal.querySelector('.error')?.remove()
+  const el=document.createElement('p')
+  el.className='error'
+  el.textContent=e.message
+  $('.dialogBody').prepend(el)
+  $('.dialogBody').scrollTop=0
+}
+async function readFile(file,handle=null){
+  if(!file)return
+  if(file.size>8388608)throw Error('Select a GBA save or state, up to 8 MB.')
+  const result=saveReader.parse(await file.arrayBuffer())
+  if(handle&&watch!==handle)return
+  if(!handle)stopWatch()
+  replaceTeam(result.team,result.format,Boolean(handle))
+  if(handle)handle.stamp=file.lastModified
+}
+async function startWatch(){
+  try{
+    const [handle]=await window.showOpenFilePicker({multiple:false})
+    const file=await handle.getFile()
+    await readFile(file)
+    watch=handle
+    handle.stamp=file.lastModified
+    render()
+    let busy=false,failed=0
+    timer=setInterval(async()=>{
+      if(busy||watch!==handle||modal.open||document.activeElement.matches('input,select'))return
+      busy=true
+      try{
+        const file=await handle.getFile()
+        if(handle.stamp!==file.lastModified)await readFile(file,handle)
+        failed=0
+      }catch(e){
+        if(++failed>=3){stopWatch();render();toast('Watch stopped. Re-select the file to reconnect.')}
+      }finally{busy=false}
+    },1500)
+  }catch(e){showError(e)}
+}
+$('#savefile').onchange=e=>{readFile(e.target.files[0]).catch(showError);e.target.value=''}
+document.addEventListener('dragover',e=>e.preventDefault())
+document.addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0]).catch(showError)})
+modal.addEventListener('click',e=>{if(e.target===modal&&e.clientX!==0){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}})
+function change(el){
+  const [prefix,...keys]=el.dataset.path.split('.')
+  const key=keys.pop()
+  let root=prefix==='game'?game:prefix==='field'?game.field:prefix.startsWith('side')?game.sides[+prefix.at(-1)]:active(+prefix)
+  let value=el.type==='checkbox'?el.checked:el.type==='number'||el.type==='range'?clamp(el.value,+el.min,+el.max):el.value
+  if(el.type==='number')el.value=value
+  if(keys[0]==='types')root.types??=dex[root.species].types.slice()
+  if(keys[0]==='base')root.base??={...battle.mons[+prefix].species.baseStats}
+  if(keys[0]==='boosts'||key==='spikes')value=Number(value)
+  if(key==='isSwitching')value=value?'out':false
+  if(key==='level'){delete root.offset;delete root.hp}
+  if(key==='status')root.manualStatus=true
+  if(key==='hp'&&!keys.length&&value===battle.mons[+prefix].maxHP())value=undefined
+  let obj=root
+  for(const k of keys)obj=obj[k]??={}
+  if(value==='auto'||value===undefined)delete obj[key]
+  else obj[key]=value
+  if(keys[0]==='types')root.types=[...new Set(root.types.filter(t=>t!=='None'))]
+  if(key==='level'&&prefix==='0')scaleTeam()
+  if(key==='mode')resetField()
+  if(['ivs','evs','base'].includes(keys[0])&&key==='hp')delete root.hp
+  if(key==='mgm')for(const m of [...game.team,...game.foe])if(m.hp!==0)delete m.hp
+  render()
+}
+document.addEventListener('change',e=>{if(e.target.dataset.path)change(e.target)})
+document.addEventListener('input',e=>{
+  const el=e.target
+  if(el.type==='range'){
+    const v=Math.round(100*el.value/el.max)
+    el.style.setProperty('--hp',v+'%')
+    el.previousElementSibling.querySelector('input').value=el.value
+    el.previousElementSibling.querySelector('strong').textContent=v+'%'
+  }
+})
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.type==='number')e.target.blur()})
+function clearMon(m){
+  delete m.hp;delete m.types;delete m.base;delete m.alliesFainted;delete m.toxicCounter
+  m.status='';delete m.manualStatus;m.abilityOn=startsActive(m.ability);m.isSaltCure=false;m.mods=[{},{},{},{}];m.boosts={}
+}
+async function clip(text){
+  try{await navigator.clipboard.writeText(text);toast('Copied to clipboard')}
+  catch{panel('Copy text','<textarea readonly>'+esc(text)+'</textarea>');modal.querySelector('textarea').select()}
+}
+function action(command){
+  const [cmd,a,b,c]=command.split(' '),s=+a,i=+b,m=active(s)
+  switch(cmd){
+    case 'home': close();window.scrollTo({top:0,behavior:'smooth'});return
+    case 'jump':return $(s===2?'#report':'.side'+s).scrollIntoView({behavior:'smooth'})
+    case 'close':return close()
+    case 'team':return openTeam()
+    case 'notes':{
+      panel('Battle notes','<p>'+esc(trainer().name)+' · '+esc(game.key)+'</p><textarea maxlength="8000" spellcheck="true" aria-label="Battle notes" placeholder="Plan your lead, switches and damage rolls…">'+esc(game.notes?.[game.key]||'')+'</textarea><div class="actions">'+btn('close','Cancel','secondary')+btn('saveNotes','Save notes','primary')+'</div>')
+      return
+    }
+    case 'saveNotes':{
+      game.notes??={}
+      game.notes[game.key]=$('textarea').value.trim()
+      break
+    }
+    case 'trainers':return openTrainers()
+    case 'import':return imports()
+    case 'settings':return settings()
+    case 'about':return about()
+    case 'effects':return effects()
+    case 'edit':return openEdit(s)
+    case 'move':return movePicker(s,i)
+    case 'species':return chooseSpecies(s,i)
+    case 'trait':return traitPicker(s,b)
+    case 'browse':return $('#savefile').click()
+    case 'watch':return startWatch()
+    case 'stop':stopWatch();toast('Stopped watching');break
+    case 'export':return panel('Showdown export','<textarea readonly>'+esc(asText())+'</textarea><div class="actions">'+btn('copyTeam',icon('Copy')+'Copy team','primary')+'</div>')
+    case 'copyTeam':return clip(asText())
+    case 'paste':return panel('Import Showdown sets','<p>Paste up to six sets. Importing replaces your current team.</p><textarea placeholder="Garchomp @ Life Orb&#10;Ability: Rough Skin&#10;Level: 85&#10;Jolly Nature&#10;- Dragon Claw"></textarea><div class="actions">'+btn('applyPaste','Import team','primary')+'</div>')
+    case 'applyPaste':{
+      try{const team=parseSets($('textarea').value);stopWatch();replaceTeam(team,'Showdown team')}catch(e){showError(e)}
+      return
+    }
+    case 'pickSpecies':{
+      const name=allSpecies[c]
+      const template=trainers.flatMap(t=>t.party).find(p=>p.species===name&&p.moves.length===4)
+      roster(s)[i]=makeMon(name,roster(s)[i]?.level||highest(),template?{moves:template.moves,item:template.item,nature:template.nature,ability:template.ability,gender:template.gender}:{})
+      game.index[s]=i
+      if(!s){game.source='Custom team';scaleTeam()}
+      toast(template?'Loaded an editable trainer set':'Choose moves for '+name)
+      break
+    }
+    case 'pickTrait':m[b]=decodeURIComponent(c||'');if(b==='ability')m.abilityOn=startsActive(m.ability);break
+    case 'pickMove':m.moves[i]=allMoves[c];m.mods[i]={};game.focus=[s,i];break
+    case 'slot':game.index[s]=i;break
+    case 'remove':game.team.splice(s,1);game.index[0]=0;game.source='Custom team';scaleTeam();render();return openTeam()
+    case 'trainer':chooseTrainer(a);slotPanel[1]=false;break
+    case 'tab':slotPanel[s]=!!i;break
+    case 'format':game.field.gameType=a;break
+    case 'detail':game.focus=[s,i];render();$('#report').scrollIntoView({behavior:'smooth',block:'nearest'});return
+    case 'copy':return clip($('#desc').textContent)
+    case 'mod':game.focus=[s,i];render();return openMod(s,i)
+    case 'clearMod':m.mods[i]={};break
+    case 'resetField':resetField();break
+    case 'resetMon':clearMon(m);break
+    case 'resetStats':m.boosts={};m.evs={};m.ivs={};delete m.base;delete m.hp;break
+    case 'reset':return panel('Reset matchup?','<p>Restore the trainer and field defaults and clear your party’s battle changes. Keep your team, levels, moves, items, natures, IVs and EVs.</p><div class="actions">'+btn('close','Cancel','secondary')+btn('confirm','Reset matchup','primary')+'</div>')
+    case 'confirm':game.team.forEach(clearMon);chooseTrainer(game.key);game.focus=[0,0];slotPanel=[false,false];break
+  }
+  close();render()
+}
+document.addEventListener('click',e=>{const button=e.target.closest('[data-do]');if(button)action(button.dataset.do)})
+render()

@@ -1,0 +1,17 @@
+header { padding-top:env(safe-area-inset-top); }
+footer { padding-bottom:calc(32px + env(safe-area-inset-bottom)); }
+#travel {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:#141822; color:#bcc6d9; border-bottom:1px solid #252935;
+  font-size:13px; min-height:38px;
+}
+#travel .wrap {display:flex; align-items:center; justify-content:space-between; gap:6px}
+#travel button{min-height:38px; color:#bfcbe0;font-size:13px}
+#travel .status{color:#ffca83;display:flex;align-items:center;gap:7px;font-weight:600}
+#travel[data-ready] .status{color:#65e5b1}
+#travel button:hover{color:white}
+.travelHelp p {font-size:15px}
+.travelHelp .dialogBody h3{font-size:16px}
+.travelHelp .actions{justify-content:space-between}
+@media (display-mode:standalone) {#travel {padding-top:env(safe-area-inset-top)} header{padding-top:0}}
+@media (max-width:370px){#travel,#travel button{font-size:12px}}
