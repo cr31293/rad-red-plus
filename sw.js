@@ -1,4 +1,4 @@
-const version="a423eedd9a328fc2"
+const version="fd625202106870d3"
 const assets=["./","manifest.webmanifest","app-180.png","app-192.png","app-512.png","mark.svg","night.png","sunset.png","app.css","mobile.css","travel.css","app.js","battle.js","saves.js","controls.js","menus.js","travel.js","engine.js","icons.js","inflate.js","reader.js","sprites.js","trainers.js","inter.woff2"]
 const home=self.registration.scope
 const prefix='rad-red-plus:'+new URL(home).pathname+':'

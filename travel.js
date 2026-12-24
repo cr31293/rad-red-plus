@@ -1,21 +1,21 @@
 (() => {
-  const bar = document.querySelector('#travel')
-  const state = bar.querySelector('.status')
-  const help = bar.querySelector('button')
+  const help = document.querySelector('#travel')
+  const state = help.querySelector('.status')
   let ready = false, busy = false
   function display(){
-    bar.toggleAttribute('data-ready',ready)
+    help.toggleAttribute('data-ready',ready)
     const message = ready ? (navigator.onLine?'Ready offline':'Using offline copy') :
       busy?'Preparing offline copy…':'Online access only'
-    state.innerHTML = icon(ready?'CheckCircle':busy?'RefreshCw':'CircleAlert',16)+message
-    help.innerHTML = 'Travel setup'+icon('CircleHelp',15)
+    state.innerHTML = icon(ready?'CheckCircle':busy?'RefreshCw':'CircleAlert',17)+'<span>'+message+'</span>'
+    help.title = 'Travel setup · '+message
+    help.setAttribute('aria-label',help.title)
   }
   help.onclick=()=>{
     const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches
     panel('Travel setup',
       (ready?'<p>The calculator, sprites and trainer teams are saved on this device. You can close and reopen the calculator without a connection.</p>':
       '<p>This copy is not ready for offline use. Stay online and retry in a normal Safari window. Check that your device has space available.</p>')+
-      (standalone?'':'<h3>Install on iPhone or iPad</h3><p>In Safari, use Share, then Add to Home Screen. Turn on Open as Web App if shown, and tap Add. Open the new icon while online and wait for Ready offline.</p>')+
+      (standalone?'':'<h3>Install on iPhone or iPad</h3><p>In Safari, use Share, then Add to Home Screen. Turn on Open as Web App if shown, and tap Add. Open the new icon while online and wait for the green check beside Import save.</p>')+
       '<h3>Before leaving</h3><p>Save your Delta export in Files under On My iPhone or On My iPad. Import it here, turn on Airplane Mode and reopen the calculator to test it. This copy has its own team and notes.</p>'+
       '<p>Clearing website data or running low on storage can remove offline files. Keep your original saves separately.</p>'+
       '<div class="actions"><button class="secondary" id="recheck">Check offline copy</button><button class="primary" data-do="close">Done</button></div>','travelHelp')

@@ -73,13 +73,6 @@ function openMod(s,i){
     check(path+'isCrit','Critical hit',move.isCrit)+check(path+'useZ','Z-Move',mod.useZ)+
     '<div class="actions">'+btn('clearMod '+s+' '+i,'Reset move','secondary')+btn('close','Done','primary')+'</div>')
 }
-function effects(){
-  const effect=trainer().effect
-  const group=(title,names,data,prefix)=>'<h3>'+title+'</h3><div class="checks">'+Object.entries(names).map(([k,n])=>check(prefix+'.'+k,n,data[k])).join('')+'</div>'
-  panel('Field effects',(effect&&game.mode==='Hardcore'?'<div class="rule"><b>'+esc(trainer().name)+'</b><p>'+esc(effect.toLowerCase())+'</p><small>Special scripted effects may require manual adjustment.</small></div>':'')+
-    group('Battlefield',commonEffects,game.field,'field')+[0,1].map(s=>group(s?'Opponent’s side':'Your side',sideEffects,game.sides[s],'side'+s)+label('Spikes',select('side'+s+'.spikes',game.sides[s].spikes||0,{0:'None',1:'1 layer',2:'2 layers',3:'3 layers'},'Spikes'))).join('')+
-    '<div class="actions">'+btn('resetField','Reset field','secondary')+btn('close','Done','primary')+'</div>','large')
-}
 function settings(){
   panel('Calculator settings',label('Rad Red+ mode',select('game.mode',game.mode,['Hardcore','Restricted'],'Difficulty'))+
     '<p>Both use Hardcore teams and caps. Hardcore also applies documented boss conditions. Changing modes resets the battlefield.</p>'+
@@ -95,7 +88,7 @@ function imports(){
     btn('paste','Paste Showdown sets instead','link'))
 }
 function about(){
-  panel('Data & mechanics','<p>Rad Red+ 4.1 · Local calculator using the Radical Red fork of the Smogon damage engine. All move choices are available for testing.</p><p>Includes 741 populated trainer IDs plus seven supplementary encounters. Named variants, unused records and placeholder teams are retained. Level scaling follows the highest party level. Some levels, abilities and scripted effects may differ in game.</p><p>Auto weather and terrain follow the active abilities unless preset by the encounter. Check Effects for encounter notes. Unusual boss scripts, ally AI, move accuracy and full turn sequences are outside the simulation. KO chances are estimates, particularly for multiple hits and changing abilities.</p><p>Edits are saved in this browser. Original save files are never stored. Sprites courtesy of RR-Sprites and Smogon / Pokémon Showdown artists. Trainer data from Rudo2204 and the community boss documentation. Engine and save data adapted from StrikeExia’s Radical Red calculator. Pokémon names and artwork belong to their respective owners.</p><div class="actions">'+btn('close','Done','primary')+'</div>')
+  panel('Data & mechanics','<p>Rad Red+ 4.1 · Local calculator using the Radical Red fork of the Smogon damage engine. All move choices are available for testing.</p><p>Includes 741 populated trainer IDs plus seven supplementary encounters. Named variants, unused records and placeholder teams are retained. Level scaling follows the highest party level. Some levels, abilities and scripted effects may differ in game.</p><p>Auto weather and terrain follow the active abilities unless preset by the encounter. Field effects shows documented encounter presets. Some scripted effects may need manual adjustment. Unusual boss scripts, ally AI, move accuracy and full turn sequences are outside the simulation. KO chances are estimates, particularly for multiple hits and changing abilities.</p><p>Edits are saved in this browser. Original save files are never stored. Sprites courtesy of RR-Sprites and Smogon / Pokémon Showdown artists. Trainer data from Rudo2204 and the community boss documentation. Engine and save data adapted from StrikeExia’s Radical Red calculator. Pokémon names and artwork belong to their respective owners.</p><div class="actions">'+btn('close','Done','primary')+'</div>')
 }
 function asText(){
   return game.team.map(m=>[m.species+(m.gender&&m.gender!=='N'?' ('+m.gender+')':'')+(m.item?' @ '+m.item:''),'Ability: '+m.ability,'Level: '+m.level,...['evs','ivs'].map(k=>{

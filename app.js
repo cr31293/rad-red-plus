@@ -12,7 +12,7 @@ const color={Normal:'#a8adc0',Fire:'#ff8354',Water:'#57a8ff',Grass:'#6edb86',Ele
 const typeTag=t=>'<span class="type" style="--type:'+color[t]+'">'+esc(t)+'</span>'
 const abilityList=m=>radicalRedSaveConstants.abilitiesBySpecies[m.species]?.filter(Boolean)||[dex[m.species].abilities[0]]
 const modal=$('#modal')
-let battle,watch,timer,noticeTimer,filterList,slotPanel=[false,false]
+let battle,watch,timer,noticeTimer,filterList,statsOpen=false
 function toast(text){
   $('#toast').textContent=text
   $('#toast').classList.add('show')
@@ -25,13 +25,50 @@ function panel(title,html,cls=''){
   if(!modal.open)modal.showModal()
 }
 function close(){modal.close();filterList=null}
+const effectsWide=matchMedia('(min-width:1280px)')
+let showAllEffects=false
+effectsWide.addEventListener('change',()=>render())
+const symbols={
+  isReflect:'Shield',isLightScreen:'Sun',isTailwind:'Wind',isAuroraVeil:'Sparkles',isSR:'Mountain',
+  spikes:'Layers',isGravity:'ArrowDown',trick:'Timer',isBattery:'Zap',isSeeded:'Sprout',
+  isSwitching:'ArrowLeftRight',isProtected:'Lock',isHelpingHand:'Users',isForesight:'Eye',
+  isMagicRoom:'WandSparkles',isWonderRoom:'Dices',isFlowerGift:'Leaf',isFriendGuard:'Heart',
+  isDarkAura:'Moon',isFairyAura:'Star',isPowerSpot:'Target',steelsurge:'Swords'
+}
+icons.ArrowDown='<path d="M12 3v13m-6-6 6 6 6-6M4 21h16"/>'
+const effectNames={isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isSR:'Stealth Rock',spikes:'Spikes',...sideEffects}
+function effectControl(scope,key){
+  const shared=scope==='shared'
+  const side=scope==='foe'?1:0
+  const name=shared?commonEffects[key]:effectNames[key]
+  const value=shared?game.field[key]:game.sides[side][key]
+  const spikes=key==='spikes',on=!!value
+  const label=(shared?'Shared':side?'Opponent':'Your side')+' · '+name+(spikes?' ×'+Number(value||0):'')
+  const mark=on?icon('Check',15):'<span class="offMark"></span>'
+  const content=shared?icon(symbols[key]||'CircleDot',15)+'<span>'+name+'</span>'+(on?mark:''):spikes?Number(value||0):mark
+  return '<button type="button" class="fx '+scope+(shared?'':' cell')+'" data-do="effect '+scope+' '+key+'" aria-pressed="'+on+'" aria-label="'+label+'" title="'+(spikes?'Cycle layers for ':'Toggle ')+label+'">'+content+'</button>'
+}
+function effectsPanel(){
+  const compact=!effectsWide.matches&&!showAllEffects
+  const teamKeys=Object.keys(effectNames)
+  const rows=teamKeys.filter(k=>!compact||game.sides.some(s=>s[k]))
+  const shared=Object.keys(commonEffects).filter(k=>!compact||game.field[k])
+  const count=game.sides.reduce((n,s)=>n+teamKeys.filter(k=>s[k]).length,shared.filter(k=>game.field[k]).length)
+  const rule=game.mode==='Hardcore'&&trainer().effect
+  const note=rule?'<div class="fxRule">'+icon('BookOpen',14)+'<span>'+esc(trainer().name)+' preset · '+esc(rule.toLowerCase())+'</span></div>':''
+  if(compact&&!count)return note
+  return '<section id="effectsPanel" class="matrix surface" aria-label="Field effects"><div class="fxHead"><h2>'+icon('Layers',17)+'Field effects</h2><span aria-live="polite">'+count+' active</span></div>'+note+
+    '<div class="matrixBody"><div class="sideMatrix"><div class="sideLine columnNames"><b>Team effects</b><b class="you">You</b><b class="foe">Foe</b></div>'+
+    rows.map(k=>'<div class="sideLine"><span>'+icon(symbols[k]||'CircleDot',15)+effectNames[k]+'</span>'+effectControl('you',k)+effectControl('foe',k)+'</div>').join('')+
+    (rows.includes('spikes')?'<small>Tap Spikes to cycle through 0–3 layers.</small>':rows.length?'':'<small>None</small>')+'</div>'+
+    '<div class="commonMatrix"><h3>Shared effects</h3><div class="choicesFx">'+(shared.map(k=>effectControl('shared',k)).join('')||'<small>None</small>')+'</div></div></div></section>'
+}
 function fieldBar(){
   const f=game.field
-  const count=[f,...game.sides].reduce((a,o)=>a+Object.keys(o).filter(k=>(k in commonEffects||k in sideEffects||k==='spikes')&&o[k]).length,0)
   const pick=(path,ic,dict,name)=>'<div class="env">'+icon(ic,18)+select('field.'+path,f[path]??'auto',{auto:'Auto · '+dict[battle.field[path]||''],...dict},name)+'</div>'
   return '<section class="field surface"><h2>'+icon('SlidersHorizontal',18)+'Battlefield</h2><div class="toggle">'+['Singles','Doubles'].map(t=>btn('format '+t,t,f.gameType===t?'on':'')).join('')+'</div>'+
     pick('weather','CloudSun',weatherNames,'Weather')+pick('terrain','Mountain',terrainNames,'Terrain')+
-    btn('effects',icon('Layers')+'Effects'+(count?' · '+count:''),'effectBtn')+
+    (effectsWide.matches?'':'<button type="button" class="effectBtn" data-do="effects" aria-expanded="'+showAllEffects+'">'+icon('Layers',16)+(showAllEffects?'Active only':'All effects')+'</button>')+
     btn('resetField',icon('RotateCcw'),'icon reset','Reset battle conditions')+'</section>'
 }
 function rosterRow(s){
@@ -63,19 +100,35 @@ function moveRows(s){
       btn('mod '+s+' '+i,icon('SlidersHorizontal',15),'icon mod '+(move.isCrit||Object.keys(active(s).mods[i]).length?'changed':''),'Configure '+name)+'</div>'
   }).join('')+'</div>'
 }
+const statColors={hp:'#57dca4',atk:'#ff9978',def:'#f6cc78',spa:'#83adff',spd:'#78d8df',spe:'#cf9afe'}
 function stats(s){
   const m=active(s),p=battle.mons[s]
-  const stages=Object.fromEntries(Array.from({length:13},(_,i)=>[i-6,i===6?'—':i<6?String(i-6):'+'+(i-6)]))
-  return '<div class="stats"><div>Stat</div><div>Base</div><div>IV</div><div>EV</div><div>Stage</div><div>Total</div>'+
-    Object.entries(statNames).map(([k,n])=>'<b>'+n+'</b>'+numeric(s+'.base.'+k,p.species.baseStats[k],1,255,n+' base')+numeric(s+'.ivs.'+k,m.ivs[k]??31,0,31,n+' IV')+(game.mgm?'<span>0</span>':numeric(s+'.evs.'+k,m.evs[k]??0,0,252,n+' EV'))+(k==='hp'?'<span>—</span>':select(s+'.boosts.'+k,m.boosts[k]||0,stages,n+' stage'))+'<strong>'+p.stats[k]+'</strong>').join('')+'</div>'+
-    '<div class="between statEnd"><small>'+(game.mgm?'Minimal Grinding · EVs off':Object.values(m.evs).reduce((a,b)=>a+b,0)+' / 510 EVs')+'</small>'+btn('resetStats '+s,'Reset stats','link')+'</div>'
+  const [up,down]=calc.NATURES[m.nature]||[]
+  const rows=Object.entries(statNames).map(([k,n])=>{
+    const diff=up===down?'':k===up?'↑':k===down?'↓':''
+    const label='<span class="statLabel" title="'+esc(m.nature)+' nature">'+n+(diff?'<em class="'+(k===up?'positive':'negative')+'">'+diff+'</em>':'')+'</span>'
+    const stage=m.boosts[k]||0
+    const value=p.stats[k]
+    const base=numeric(s+'.base.'+k,p.species.baseStats[k],1,255,n+' base')
+    const iv=numeric(s+'.ivs.'+k,m.ivs[k]??31,0,31,n+' IV')
+    const ev=game.mgm?'<span class="ev0" title="Minimal Grinding">0</span>':numeric(s+'.evs.'+k,m.evs[k]??0,0,252,n+' EV')
+    const stages=Array.from({length:13},(_,j)=>opt(j-6,j===6?'0':j>6?'+'+(j-6):j-6,stage)).join('')
+    const boosts=k==='hp'?'<span class="ev0">—</span>':'<span class="select stage '+(stage>0?'positive':stage<0?'negative':'')+'"><select data-path="'+s+'.boosts.'+k+'" aria-label="'+n+' stage">'+stages+'</select>'+icon('ChevronDown',12)+'</span>'
+    const meter='<i class="meter"><i style="width:'+Math.min(100,value/Math.max(1,p.level*4)*100)+'%;background:'+statColors[k]+'"></i></i>'
+    const total='<strong>'+value+'</strong>'
+    return label+base+iv+ev+boosts+'<span class="resultStat">'+meter+total+'</span>'
+  })
+  const footer='<div class="spreadEnd"><span>'+(game.mgm?'EVs off':Object.values(m.evs).reduce((a,b)=>a+b,0)+' / 510 EVs')+'</span><span class="nature">'+esc(m.nature)+' nature</span>'+btn('resetStats '+s,'Reset stats','link')+'</div>'
+  return '<section class="spread" aria-label="'+esc(m.species)+' stats" id="stats'+s+'" '+(statsOpen?'':'hidden')+'>'+
+    '<div class="vertical"><b>Stat</b><b>Base</b><b>IV</b><b>EV</b><b>Stage</b><b>Total</b>'+rows.join('')+'</div>'+footer+'</section>'
 }
 function card(s){
   const m=active(s)
   return '<article class="surface fighter side'+s+'">'+rosterRow(s)+hero(s)+
    '<div class="traits">'+['ability','item','nature','status'].map((k,i)=>label(['Ability','Held item','Nature','Status'][i],i<2?btn('trait '+s+' '+k,'<span>'+esc(m[k]||'None')+'</span>'+icon('ChevronDown',13),'trait'):select(s+'.'+k,i===3?battle.mons[s].status:m[k],i===2?Object.keys(calc.NATURES).sort():statusNames,k))).join('')+'</div>'+
-   '<div class="tabs">'+btn('tab '+s+' 0',icon('Swords',16)+'Moves',slotPanel[s]?'':'on')+btn('tab '+s+' 1',icon('ChartNoAxesColumn',16)+'Stats',slotPanel[s]?'on':'')+
-   btn('edit '+s,icon('Pencil',14)+'Edit set','edit')+'</div>'+(slotPanel[s]?stats(s):moveRows(s))+'</article>'
+   '<div class="moveHeading"><h2>'+icon('Swords',16)+'Moves</h2>'+
+   '<button class="statsSwitch" type="button" data-do="toggleStats '+s+'" aria-expanded="'+statsOpen+'" aria-controls="stats0 stats1" aria-label="Stats for both teams" title="Show or hide stats for both teams">'+icon('ChartNoAxesColumn',15)+'Stats<span class="switchTrack"></span></button>'+
+   btn('edit '+s,icon('Pencil',14)+'Edit set','edit')+'</div>'+moveRows(s)+stats(s)+'</article>'
 }
 function report(){
   const [s,i]=game.focus
@@ -91,14 +144,17 @@ function report(){
 function render(){
   battle=calculateBattle()
   const old=window.scrollY
-  $('#app').innerHTML='<div class="heading"><h1>Damage Calculator</h1>'+btn('settings','<span class="dot"></span>'+game.mode+icon('ChevronDown',13),'mode')+
+  const panelTop=$('#effectsPanel')?.scrollTop||0
+  const effects=effectsPanel()
+  $('#app').innerHTML='<div class="matchup"><div class="heading"><h1>Damage Calculator</h1>'+btn('settings','<span class="dot"></span>'+game.mode+icon('ChevronDown',13),'mode')+
     '<div class="spacer"></div>'+btn('team',watch?icon('RefreshCw',14)+'Watching save':esc(game.source),'source')+
     btn('notes',icon('FileText',15)+'<span>Battle notes</span>','link '+(game.notes?.[game.key]?'hasNotes':''),'Trainer battle notes')+
     btn('reset',icon('RotateCcw',15)+'<span>Reset</span>','link','Reset matchup')+'</div>'+
-    fieldBar()+'<div class="jumps">'+[0,1].map(s=>btn('jump '+s,img(active(s).species)+'<span>'+esc(active(s).species)+'</span>')).join('')+btn('jump 2',icon('Crosshair'),'','Jump to damage breakdown')+'</div>'+
+    fieldBar()+(effectsWide.matches?'':effects)+'<div class="jumps">'+[0,1].map(s=>btn('jump '+s,img(active(s).species)+'<span>'+esc(active(s).species)+'</span>')).join('')+btn('jump 2',icon('Crosshair'),'','Jump to damage breakdown')+'</div>'+
     ([0,1].some(s=>active(s).hp===0)?'<p class="error">A selected Pokémon has fainted. Calculations use its full HP until you change its HP or choose another Pokémon.</p>':'')+
     '<div class="duel">'+card(0)+card(1)+'</div>'+report()+
-    '<footer>Rad Red+ &nbsp; / &nbsp; 4.1 &nbsp; · &nbsp; '+(game.mgm?'Minimal Grinding':'EVs enabled')+btn('about','Data &amp; mechanics','link')+'</footer>'
+    '<footer>Rad Red+ &nbsp; / &nbsp; 4.1 &nbsp; · &nbsp; '+(game.mgm?'Minimal Grinding':'EVs enabled')+btn('about','Data &amp; mechanics','link')+'</footer></div>'+(effectsWide.matches?effects:'')
+  if(panelTop&&effectsWide.matches)$('#effectsPanel').scrollTop=panelTop
   try{localStorage.setItem('radred-plus-v1',JSON.stringify(game))}catch{}
   if(old)window.scrollTo(0,old)
 }

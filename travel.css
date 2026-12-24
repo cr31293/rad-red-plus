@@ -1,17 +1,25 @@
 header { padding-top:env(safe-area-inset-top); }
 footer { padding-bottom:calc(32px + env(safe-area-inset-bottom)); }
-#travel {
-  display:flex; align-items:center; justify-content:space-between; gap:8px;
-  background:#141822; color:#bcc6d9; border-bottom:1px solid #252935;
-  font-size:13px; min-height:38px;
-}
-#travel .wrap {display:flex; align-items:center; justify-content:space-between; gap:6px}
-#travel button{min-height:38px; color:#bfcbe0;font-size:13px}
-#travel .status{color:#ffca83;display:flex;align-items:center;gap:7px;font-weight:600}
+#travel{height:36px;padding:0 8px;gap:7px;font-size:12px;color:var(--dim);white-space:nowrap;flex-shrink:0}
+#travel>svg{width:14px;height:14px}
+#travel .status{color:#ffca83;display:flex;align-items:center;gap:6px;font-weight:550}
 #travel[data-ready] .status{color:#65e5b1}
-#travel button:hover{color:white}
+#travel:hover{color:white;background:var(--soft)}
 .travelHelp p {font-size:15px}
 .travelHelp .dialogBody h3{font-size:16px}
 .travelHelp .actions{justify-content:space-between}
-@media (display-mode:standalone) {#travel {padding-top:env(safe-area-inset-top)} header{padding-top:0}}
-@media (max-width:370px){#travel,#travel button{font-size:12px}}
+@media(max-width:1020px){
+  #travel{width:32px;padding:0}
+  #travel>svg,#travel .status span{display:none}
+  #travel .status svg{height:19px;width:19px}
+}
+@media(min-width:721px) and (max-width:800px){
+  header .wrap.nav{gap:14px}
+  header nav{gap:12px}
+  header .navtools .primary{padding:0 10px}
+}
+@media(max-width:365px){
+  header .navtools{gap:2px}
+  header .brand img{margin-right:6px}
+  header .navtools .primary{gap:4px;padding:0 6px}
+}

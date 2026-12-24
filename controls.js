@@ -117,7 +117,20 @@ function action(command){
     case 'import':return imports()
     case 'settings':return settings()
     case 'about':return about()
-    case 'effects':return effects()
+    case 'effects':
+    case 'effect':{
+      if(cmd==='effects')showAllEffects=!showAllEffects
+      else{
+        const target=a==='shared'?game.field:game.sides[a==='foe'?1:0]
+        if(b==='spikes')target.spikes=((target.spikes||0)+1)%4
+        else if(target[b])delete target[b]
+        else target[b]=b==='isSwitching'?'out':true
+      }
+      render()
+      const next=$('[data-do="'+command+'"]')||$('[data-do="effects"]')
+      next?.focus({preventScroll:true})
+      return
+    }
     case 'edit':return openEdit(s)
     case 'move':return movePicker(s,i)
     case 'species':return chooseSpecies(s,i)
@@ -145,8 +158,17 @@ function action(command){
     case 'pickMove':m.moves[i]=allMoves[c];m.mods[i]={};game.focus=[s,i];break
     case 'slot':game.index[s]=i;break
     case 'remove':game.team.splice(s,1);game.index[0]=0;game.source='Custom team';scaleTeam();render();return openTeam()
-    case 'trainer':chooseTrainer(a);slotPanel[1]=false;break
-    case 'tab':slotPanel[s]=!!i;break
+    case 'trainer':chooseTrainer(a);break
+    case 'toggleStats':{
+      // Keep the tapped switch in place when the cards stack on a phone.
+      const trigger=$('.side'+s+' .statsSwitch')
+      const top=trigger.getBoundingClientRect().top
+      statsOpen=!statsOpen
+      document.querySelectorAll('.statsSwitch').forEach(button=>button.setAttribute('aria-expanded',statsOpen))
+      document.querySelectorAll('.spread').forEach(section=>section.hidden=!statsOpen)
+      window.scrollBy(0,trigger.getBoundingClientRect().top-top)
+      return
+    }
     case 'format':game.field.gameType=a;break
     case 'detail':game.focus=[s,i];render();$('#report').scrollIntoView({behavior:'smooth',block:'nearest'});return
     case 'copy':return clip($('#desc').textContent)
@@ -156,7 +178,7 @@ function action(command){
     case 'resetMon':clearMon(m);break
     case 'resetStats':m.boosts={};m.evs={};m.ivs={};delete m.base;delete m.hp;break
     case 'reset':return panel('Reset matchup?','<p>Restore the trainer and field defaults and clear your party’s battle changes. Keep your team, levels, moves, items, natures, IVs and EVs.</p><div class="actions">'+btn('close','Cancel','secondary')+btn('confirm','Reset matchup','primary')+'</div>')
-    case 'confirm':game.team.forEach(clearMon);chooseTrainer(game.key);game.focus=[0,0];slotPanel=[false,false];break
+    case 'confirm':game.team.forEach(clearMon);chooseTrainer(game.key);game.focus=[0,0];break
   }
   close();render()
 }
