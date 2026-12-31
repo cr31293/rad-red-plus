@@ -13,19 +13,22 @@
 <title>Rad Red+ · Damage Calculator</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="mobile.css"></head><body>
+<link rel="stylesheet" href="mobile.css">
+<link rel="stylesheet" href="guide.css"></head><body>
 <header><div class="wrap nav">
 <div class="brand"><img src="mark.svg" alt="">RAD RED<span>+</span></div>
-<nav><button data-do="home" class="current"><i data-icon="Calculator"></i>Calculator</button><button data-do="trainers"><i data-icon="Users"></i>Trainers</button><button data-do="team"><i data-icon="Boxes"></i>My team</button></nav>
+<nav><button data-do="home" class="current"><i data-icon="Calculator"></i>Calculator</button><button data-do="guide"><i data-icon="BookOpen"></i>Guide</button><button data-do="trainers"><i data-icon="Users"></i>Trainers</button><button data-do="team"><i data-icon="Boxes"></i>My team</button></nav>
 <div class="navtools"><button id="travel" type="button" aria-haspopup="dialog" title="Travel setup"><span class="status" role="status">Checking offline access…</span><i data-icon="CircleHelp"></i></button><button class="primary" data-do="import"><i data-icon="Upload"></i><span>Import save</span></button><button class="icon" data-do="settings" aria-label="Settings"><i data-icon="Settings"></i></button></div>
 </div></header>
 <main class="wrap" id="app"></main>
+<main class="wrap" id="guide" hidden></main>
 <dialog id="modal"></dialog><div role="status" id="toast"></div>
 <input type="file" id="savefile" hidden>
 <script src="engine.js"></script><script src="icons.js"></script>
 <script src="trainers.js"></script><script src="sprites.js"></script>
+<script src="guide-data.js"></script>
 <script src="reader.js"></script><script src="inflate.js"></script>
 <script src="saves.js"></script><script src="battle.js"></script><script src="app.js"></script>
-<script src="menus.js"></script><script src="controls.js"></script><script src="travel.js"></script></body></html>
+<script src="menus.js"></script><script src="guide.js"></script><script src="controls.js"></script><script src="travel.js"></script></body></html>
 
 

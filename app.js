@@ -155,6 +155,10 @@ function render(){
     '<div class="duel">'+card(0)+card(1)+'</div>'+report()+
     '<footer>Rad Red+ &nbsp; / &nbsp; 4.1 &nbsp; · &nbsp; '+(game.mgm?'Minimal Grinding':'EVs enabled')+btn('about','Data &amp; mechanics','link')+'</footer></div>'+(effectsWide.matches?effects:'')
   if(panelTop&&effectsWide.matches)$('#effectsPanel').scrollTop=panelTop
-  try{localStorage.setItem('radred-plus-v1',JSON.stringify(game))}catch{}
+  if(!$('#guide').hidden)renderGuide()
+  persistGame()
   if(old)window.scrollTo(0,old)
+}
+function persistGame(){
+  try{localStorage.setItem('radred-plus-v1',JSON.stringify(game))}catch{}
 }

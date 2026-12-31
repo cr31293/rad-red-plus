@@ -34,8 +34,9 @@ const trainer=()=>trainers.find(t=>t.key===game.key)
 const roster=s=>s?game.foe:game.team
 const active=s=>roster(s)[game.index[s]]
 const highest=()=>Math.max(...game.team.map(m=>m.level))
+const trainerLevel=m=>m.offset==null?m.level:clamp(highest()-m.offset,1,100)
 function scaleTeam(){
-  for(const m of game.foe)if(m.offset!=null)m.level=clamp(highest()-m.offset,1,100)
+  for(const m of game.foe)if(m.offset!=null)m.level=trainerLevel(m)
 }
 function resetField(){
   const effect=game.mode==='Hardcore'?trainer()?.effect||'':''

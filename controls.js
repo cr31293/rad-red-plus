@@ -100,7 +100,12 @@ async function clip(text){
 function action(command){
   const [cmd,a,b,c]=command.split(' '),s=+a,i=+b,m=active(s)
   switch(cmd){
-    case 'home': close();window.scrollTo({top:0,behavior:'smooth'});return
+    case 'home':return showGuide(false)
+    case 'guide':return showGuide(true)
+    case 'guidePick':return visitBattle(+a,b)
+    case 'guideSearch':return findBattle()
+    case 'guideLoad':return loadBattle(+a||0)
+    case 'guideDone':return markBattle()
     case 'jump':return $(s===2?'#report':'.side'+s).scrollIntoView({behavior:'smooth'})
     case 'close':return close()
     case 'team':return openTeam()
@@ -158,7 +163,7 @@ function action(command){
     case 'pickMove':m.moves[i]=allMoves[c];m.mods[i]={};game.focus=[s,i];break
     case 'slot':game.index[s]=i;break
     case 'remove':game.team.splice(s,1);game.index[0]=0;game.source='Custom team';scaleTeam();render();return openTeam()
-    case 'trainer':chooseTrainer(a);break
+    case 'trainer':chooseTrainer(a);syncGuide(a);showGuide(false);break
     case 'toggleStats':{
       // Keep the tapped switch in place when the cards stack on a phone.
       const trigger=$('.side'+s+' .statsSwitch')
@@ -184,3 +189,4 @@ function action(command){
 }
 document.addEventListener('click',e=>{const button=e.target.closest('[data-do]');if(button)action(button.dataset.do)})
 render()
+if(location.hash==='#guide')showGuide(true,false)
