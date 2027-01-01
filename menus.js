@@ -33,28 +33,73 @@ function openTrainers(){
     'Search '+list.length+' teams by trainer, Pokémon or ID',
     '<p>Scaling teams follow your highest party level (Lv. '+highest()+').</p>')
 }
-function openTeam(){
-  panel('My team','<div class="between"><p>'+esc(game.source)+' · '+game.team.length+' / 6</p>'+btn('import',icon('Upload',15)+'Import save','link')+'</div>'+
-    game.team.map((m,i)=>'<div class="teamEdit">'+btn('slot 0 '+i,img(m.species)+'<span><b>'+esc(m.species)+'</b><small>Lv. '+m.level+' · '+esc(m.ability)+' · '+esc(m.item||'No item')+'</small></span>','choice '+(i===game.index[0]?'chosen':''))+btn('species 0 '+i,icon('ArrowLeftRight'),'icon','Replace')+(game.team.length>1?btn('remove '+i,icon('Trash2'),'icon','Remove'):'')+'</div>').join('')+
-    (game.pc?.length?btn('pc',icon('Boxes')+'Browse PC ('+game.pc.length+')','secondary wide'):'')+
-    (game.team.length<6?btn('species 0 '+game.team.length,icon('Plus')+'Add Pokémon','secondary wide'):'')+
-    '<div class="actions">'+btn('paste',icon('FileText')+'Paste sets','secondary')+btn('export',icon('Download')+'Export team','secondary')+'</div>')
+// The two panels share one dialog so focus and Escape work across both.
+let pcSlot=0
+function openTeam(box=game.pcBox||game.pc?.[0]?.box||1,slot=0,message=''){
+  game.pcBox=box
+  pcSlot=slot
+  const selected=game.index[0],party=active(0)
+  const entries=Array(30)
+  for(const entry of game.pc||[])if(entry.box===box)entries[entry.slot-1]=entry.mon
+  const count=entries.filter(Boolean).length
+  const closeButton=btn('close',icon('X',20),'icon','Close')
+  const rows=game.team.map((m,i)=>
+    '<div class="teamEdit'+(i===selected?' currentMember':'')+'">'+
+      btn('member '+i,img(m.species)+'<span><b>'+esc(m.species)+'</b><small>Lv. '+m.level+' · '+esc(m.ability)+' · '+esc(m.item||'No item')+'</small></span>','choice',m.species+' · Lv. '+m.level)+
+      btn('species 0 '+i,icon('ArrowLeftRight'),'icon','Replace '+m.species)+
+      (game.team.length>1?btn('remove '+i,icon('Trash2'),'icon','Remove '+m.species):'')+
+    '</div>').join('')
+  const team='<section class="partyPane">'+
+    '<div class="dialogHead"><h2>My team <small>'+game.team.length+' / 6</small></h2>'+
+      '<div class="spacer"></div>'+btn('import',icon('Upload',15)+'Import save','link')+closeButton+'</div>'+
+    '<div class="partyBody" style="--party-size:'+game.team.length+'"><div class="partySource">'+esc(watch?'Watching save':game.source)+'</div>'+
+      '<div class="partyRows">'+rows+'</div>'+
+      (game.team.length<6?btn('species 0 '+game.team.length,icon('Plus',15)+'Add Pokémon','link addMember','Add Pokémon'):'')+
+    '</div><div class="teamFooter">'+btn('paste',icon('FileText')+'Paste sets','secondary')+
+      btn('export',icon('Download')+'Export team','secondary')+'</div></section>'
+  const grid=Array.from(entries,(m,i)=>{
+    const label='Slot '+(i+1)+' · '+(m?m.species+' · Lv. '+m.level:'Empty')
+    return btn('boxSlot '+(i+1),m?img(m.species)+'<small>'+m.level+'</small>':icon('Plus',14),'boxCell'+(m?' occupied':''),label)
+  }).join('')
+  const boxes='<section class="boxPane">'+
+    '<div class="dialogHead"><h2>'+icon('Boxes',19)+'PC boxes</h2><div class="spacer"></div>'+
+      (game.pc?.length?btn('pc',icon('Search',15)+'Search all','link'):'')+closeButton+'</div>'+
+    '<div class="boxNav">'+btn('boxPrev',icon('ChevronLeft',19),'icon','Previous box')+
+      '<label>Box '+box+icon('ChevronDown',14)+'<select aria-label="Go to box" id="boxNumber">'+
+        Array.from({length:25},(_,i)=>opt(i+1,'Box '+(i+1),box)).join('')+'</select></label>'+
+      '<small>'+count+' / 30</small>'+btn('boxNext',icon('ChevronRight',19),'icon','Next box')+'</div>'+
+    '<div class="boxGrid">'+grid+'</div>'+
+    '<div class="boxDetail" aria-live="polite">'+boxActions(entries[slot-1],party,message)+'</div></section>'
+  const focus=modal.contains(document.activeElement)?document.activeElement.dataset.do:null
+  modal.className='teamManager'
+  modal.innerHTML=team+boxes
+  modal.querySelectorAll('.teamEdit .choice').forEach((el,i)=>el.setAttribute('aria-pressed',i===selected))
+  modal.querySelectorAll('.boxCell').forEach((el,i)=>el.setAttribute('aria-pressed',i+1===slot))
+  $('#boxNumber').onchange=e=>{openTeam(+e.target.value);$('#boxNumber').focus()}
+  if(!modal.open)modal.showModal()
+  else if(focus)modal.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true})
+}
+function boxActions(m,party,message){
+  if(!pcSlot){
+    if(!message&&!game.pc?.length&&game.source==='Sample team')
+      return '<div><b>Import a save to see your PC</b><small>You can also select an empty slot to store a party member.</small></div>'
+    const hint=watch?'File updates reload your team and PC.':'Changes only affect the calculator.'
+    return '<div><b>'+esc(message||'Select a party member and a box slot')+'</b><small>'+hint+'</small></div>'
+  }
+  if(!m)return '<div><b>Empty slot '+pcSlot+'</b><small>'+
+    (game.team.length>1?'Move '+esc(party.species)+' into this box.':'Keep at least one Pokémon in your party.')+'</small></div>'+
+    (game.team.length>1?btn('pcMove deposit','Deposit','secondary'):'')
+  return '<div><b>'+esc(m.species)+' · Lv. '+m.level+'</b><small>'+esc([m.nature,m.ability,m.item].filter(Boolean).join(' · '))+'</small>'+
+    '<small>'+esc(m.moves.join(' / '))+'</small></div><div class="boxButtons">'+
+    btn('pcMove swap',icon('ArrowLeftRight',15)+'Swap','primary','Swap '+m.species+' with '+party.species)+
+    (game.team.length<6?btn('pcMove add','Add to party','secondary'):'')+'</div>'
 }
 function openPC(){
-  picker('PC boxes',game.pc.map(({box,slot,mon:m},i)=>({
+  picker('Search PC',game.pc.map(({box,slot,mon:m})=>({
     text:[m.species,'Box '+box,m.ability,m.item,m.nature,...m.moves].join(' '),
-    action:'pcPick '+i,
+    action:'pcPick '+box+' '+slot,
     html:()=>img(m.species)+'<div class="coach"><b>'+esc(m.species)+' · Lv. '+m.level+'</b><small>'+esc(m.ability)+' · '+esc(m.item||'No item')+'</small></div><small>Box '+box+' · '+slot+'</small>'
   })),'Search Pokémon, box, move, ability or item',btn('team','Back to my team','link'))
-}
-function choosePartySlot(index){
-  const {mon:m,box,slot}=game.pc[index]
-  panel('Box '+box+' · Slot '+slot,
-    '<h3>'+esc(m.species)+' · Lv. '+m.level+'</h3><p>'+esc([m.nature,m.ability,m.item].filter(Boolean).join(' · '))+'<br>'+esc(m.moves.join(' / '))+'</p>'+
-    (game.team.length<6?btn('pcMove '+index+' '+game.team.length,icon('Plus')+'Add to party','primary wide'):'')+
-    '<h3>Swap with a party member</h3>'+
-    game.team.map((p,i)=>btn('pcMove '+index+' '+i,img(p.species)+'<b>'+esc(p.species)+'</b><small>Lv. '+p.level+'</small>','choice')).join('')+
-    '<p>Changes only affect the calculator.'+(watch?' The next file update will reload your party and PC.':'')+'</p>'+btn('pc','Back to PC','link'))
 }
 function movePicker(s,i){
   picker('Choose move',allMoves.map((n,j)=>({text:n+' '+moveDex[n].type,active:active(s).moves[i]===n,action:'pickMove '+s+' '+i+' '+j,html:()=>typeTag(moveDex[n].type)+'<b>'+esc(n)+'</b><small>'+moveDex[n].category+' · '+(moveDex[n].bp||'—')+'</small>'})),'Search move or type')

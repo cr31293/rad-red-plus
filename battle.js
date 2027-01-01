@@ -38,6 +38,38 @@ const trainerLevel=m=>m.offset==null?m.level:clamp(highest()-m.offset,1,100)
 function scaleTeam(){
   for(const m of game.foe)if(m.offset!=null)m.level=trainerLevel(m)
 }
+// Exchange the selected party member and one physical PC slot. Keep the
+// outgoing set (including edits and current HP) available for a return swap.
+function movePC(mode,box,slot){
+  if(!Number.isInteger(box)||box<1||box>25||!Number.isInteger(slot)||slot<1||slot>30)return
+  const pc=game.pc??=[]
+  const entry=pc.find(e=>e.box===box&&e.slot===slot)
+  const index=game.index[0],outgoing=game.team[index]
+  let message
+  if(mode==='deposit'){
+    if(entry||game.team.length===1)return
+    pc.push({box,slot,mon:outgoing})
+    game.team.splice(index,1)
+    game.index[0]=Math.min(index,game.team.length-1)
+    message=outgoing.species+' moved to Box '+box
+  }else{
+    if(!entry)return
+    const m=entry.mon
+    const incoming=makeMon(m.species,m.level,m)
+    if(mode==='add'&&game.team.length<6){
+      game.index[0]=game.team.push(incoming)-1
+      pc.splice(pc.indexOf(entry),1)
+      message=m.species+' joined your party'
+    }else if(mode==='swap'){
+      game.team[index]=incoming
+      entry.mon=outgoing
+      message=m.species+' swapped with '+outgoing.species
+    }else return
+  }
+  game.source='Custom team'
+  scaleTeam()
+  return message
+}
 function resetField(){
   const effect=game.mode==='Hardcore'?trainer()?.effect||'':''
   game.field={gameType:trainer()?.effect?.includes('DOUBLES')?'Doubles':'Singles'}
