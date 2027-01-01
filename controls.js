@@ -12,7 +12,7 @@ function replaceTeam(team,source,live=false,pc=game.pc||[]){
 }
 function showError(e){
   if(e.name==='AbortError')return
-  if(!modal.open)imports()
+  if(!modal.open||!modal.querySelector('.dialogBody'))imports()
   modal.querySelector('.error')?.remove()
   const el=document.createElement('p')
   el.className='error'
@@ -25,7 +25,10 @@ async function readFile(file,handle=null){
   if(file.size>8388608)throw Error('Select a GBA save or state, up to 8 MB.')
   const result=saveReader.parse(await file.arrayBuffer())
   if(handle&&watch!==handle)return
-  if(!handle)stopWatch()
+  if(!handle){
+    stopWatch()
+    game.pcBox=result.pc[0]?.box||1
+  }
   replaceTeam(result.team,result.format,Boolean(handle),result.pc)
   if(handle)handle.stamp=file.lastModified
 }
@@ -89,7 +92,14 @@ document.addEventListener('input',e=>{
     el.previousElementSibling.querySelector('strong').textContent=v+'%'
   }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.type==='number')e.target.blur()})
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.type==='number')e.target.blur()
+  if(!modal.open||!modal.classList.contains('teamManager')||e.target.matches('select')||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    action(e.key==='ArrowLeft'?'boxPrev':'boxNext')
+  }
+})
 function clearMon(m){
   delete m.hp;delete m.types;delete m.base;delete m.alliesFainted;delete m.toxicCounter
   m.status='';delete m.manualStatus;m.abilityOn=startsActive(m.ability);m.isSaltCure=false;m.mods=[{},{},{},{}];m.boosts={}
@@ -111,17 +121,24 @@ function action(command){
     case 'close':return close()
     case 'team':return openTeam()
     case 'pc':return openPC()
-    case 'pcPick':return choosePartySlot(s)
+    case 'pcPick':
+      openTeam(s,i)
+      return modal.querySelector('[aria-pressed=true].boxCell').focus()
+    case 'boxNext':return openTeam(game.pcBox%25+1)
+    case 'boxPrev':return openTeam((game.pcBox+23)%25+1)
+    case 'boxSlot':return openTeam(game.pcBox,s===pcSlot?0:s)
+    case 'member':
+      game.index[0]=s
+      render()
+      return openTeam(game.pcBox,pcSlot)
     case 'pcMove':{
-      const entry=game.pc[s],outgoing=game.team[i]
-      if(!entry||i>game.team.length||i>=6)return
-      game.team[i]=makeMon(entry.mon.species,entry.mon.level,entry.mon)
-      if(outgoing)entry.mon=outgoing
-      else game.pc.splice(s,1)
-      game.index[0]=i
-      game.source='Custom team'
-      scaleTeam()
-      break
+      const lastSlot=pcSlot
+      const message=movePC(a,game.pcBox,lastSlot)
+      if(!message)return
+      render()
+      openTeam(game.pcBox,0,message)
+      modal.querySelector('[data-do="boxSlot '+lastSlot+'"]').focus({preventScroll:true})
+      return
     }
     case 'notes':{
       panel('Battle notes','<p>'+esc(trainer().name)+' · '+esc(game.key)+'</p><textarea maxlength="8000" spellcheck="true" aria-label="Battle notes" placeholder="Plan your lead, switches and damage rolls…">'+esc(game.notes?.[game.key]||'')+'</textarea><div class="actions">'+btn('close','Cancel','secondary')+btn('saveNotes','Save notes','primary')+'</div>')

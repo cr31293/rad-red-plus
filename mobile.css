@@ -261,3 +261,75 @@ footer button.link{font-size:10px}
   .effectBtn{font-size:11px;gap:5px}
 }
 @media(max-width:385px){.commonMatrix .fx{font-size:10.5px}}
+
+/* Party and PC share the modal backdrop and behave as a single workspace. */
+dialog.teamManager{max-width:min(96vw,1080px);max-height:94dvh;border:0;background:none;box-shadow:none;overflow:auto;overscroll-behavior:contain}
+dialog.teamManager[open]{display:grid;grid-template-columns:46fr 54fr;gap:16px}
+.teamManager section{background:var(--panel);border:1px solid #353b4c;border-radius:17px;min-width:0;display:flex;flex-direction:column}
+.teamManager .dialogHead{gap:16px;padding:14px 20px;height:62px}
+.teamManager h2 small,.boxNav small{font-size:12px;font-weight:550;letter-spacing:0}
+.teamManager h2 svg{color:var(--blue)}
+.teamManager .link{height:34px}
+.partyPane .dialogHead .icon{display:none}
+.partyBody{padding:0 18px 12px;flex:1}
+.partySource{display:flex;align-items:center;height:53px;font-size:13px;color:var(--dim);padding-left:5px}
+.partyRows{display:grid;gap:5px}
+@media(min-width:761px){.partyBody{min-height:426px}}
+.teamManager .teamEdit{margin:0;gap:4px}
+.teamManager .choice{height:56px;border:1px solid transparent;border-radius:10px}
+.teamManager .choice span,.teamManager .choice small,.teamManager .choice b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teamManager .choice[aria-pressed=true]{background:#253451;border-color:var(--blue)}
+.teamManager .addMember{color:var(--blue);margin:7px auto 0}
+.teamFooter,.boxDetail{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 20px;min-height:88px}
+.boxNav{display:flex;align-items:center;justify-content:center;gap:12px;height:54px;margin:0 20px}
+.boxNav label{position:relative;display:flex;align-items:center;gap:5px;font-size:15px;font-weight:650;padding:8px 0}
+.boxNav select{position:absolute;inset:0;width:100%;opacity:0}
+.boxNav label:focus-within{outline:2px solid var(--blue)}
+.boxNav .icon{background:var(--soft);border:1px solid #343b4d;color:#dde6fa;width:36px;height:34px}
+.boxNav .icon:hover{background:#343e56}
+.boxNav .icon:first-child{margin-right:auto}
+.boxNav .icon:last-child{margin-left:auto}
+.boxGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,1fr);gap:6px;flex:1;margin:0 20px 16px}
+.boxCell{background:#12151e;color:#363e50;border:1px solid #252a37;border-radius:9px;position:relative;min-height:60px}
+.boxCell.occupied{background-color:#202532;border-color:#303748}
+.boxCell:hover{background:#29354a;border-color:#5e78a0;color:var(--blue)}
+.boxCell img{width:54px;height:48px;max-width:92%;margin-bottom:6px}
+.boxCell small{position:absolute;bottom:3px;right:5px;font-size:10px;color:#c9d2e5;text-shadow:0 1px 3px #000}
+.boxCell[aria-pressed=true]{background:#253451;border-color:var(--blue)}
+.boxCell[aria-pressed=true]:not(.occupied){color:var(--blue)}
+.boxDetail{justify-content:space-between;min-height:88px;font-size:13px}
+.boxDetail small{display:block;line-height:1.4;margin-top:3px;font-size:11.5px}
+.boxButtons{flex:none;display:grid;gap:5px}
+.boxButtons button{height:34px;padding:0 13px;font-size:12px}
+@media(min-width:761px) and (max-width:920px){
+  .teamManager .choice{gap:6px;padding:0 6px}
+  .partyBody{padding-inline:9px}
+  .boxGrid{margin-inline:12px;gap:4px}
+  .boxDetail,.teamFooter{padding-inline:12px}
+}
+@media(max-width:760px){
+  dialog.teamManager[open]{grid-template-columns:1fr;max-width:min(96vw,510px);gap:8px;max-height:96dvh}
+  .teamManager .dialogHead{height:46px;padding:6px 12px;gap:10px}
+  .teamManager h2{font-size:16px}
+  .partyPane .dialogHead .icon{display:flex}
+  .boxPane .dialogHead .icon,.partySource{display:none}
+  .partyBody{padding:9px 10px 5px;position:relative}
+  .partyRows{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-bottom:49px}
+  .teamManager .teamEdit{display:contents}
+  .teamManager .choice{height:46px;background-color:var(--soft);padding:0}
+  .teamManager .choice img{width:38px;height:36px;max-width:100%}
+  .teamManager .choice span,.teamEdit>.icon{display:none}
+  .teamManager .currentMember .choice span{display:block;position:absolute;bottom:11px;left:13px;right:92px;text-align:left}
+  .currentMember>.icon{display:flex;position:absolute;bottom:9px;right:48px;width:36px;height:36px}
+  .currentMember>.icon:last-child{right:10px}
+  .teamManager .addMember{position:absolute;left:calc(10px + var(--party-size) * (100% - 16px) / 6);top:9px;width:calc((100% - 40px) / 6);height:46px;border:1px dashed #3b445a;border-radius:9px;margin:0;font-size:0;gap:0}
+  .teamFooter{min-height:0;padding:5px 10px;gap:7px}
+  .teamFooter button,.boxDetail button{font-size:11px;min-height:32px;height:auto;padding:0 9px}
+  .boxNav{margin:0 10px;height:46px}
+  .boxGrid{margin:0 10px 10px;gap:4px}
+  .boxCell{min-height:clamp(41px,6.5dvh,58px)}
+  .boxCell img{width:40px;height:36px;margin-bottom:4px}
+  .boxCell small{font-size:9px;bottom:1px;right:3px}
+  .boxDetail{min-height:80px;padding:8px 12px;font-size:12px}
+  .boxDetail small{font-size:11px}
+}
