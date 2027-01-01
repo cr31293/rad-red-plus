@@ -27,9 +27,11 @@
 .guideProgress{padding:13px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px}
 .guideProgress progress{accent-color:#69dba8;width:100%;height:6px;display:block;margin-top:7px}
 .guideTop,.guideBottom,.guideBanner{justify-content:space-between}
-.guideTop{margin:0 0 12px}
+.guideTop{flex-wrap:wrap}
+.guideBanner{width:100%}
 .guideTop .findBattle{display:none}
-.chapterName{color:#acb7cc;gap:8px}
+.guidePager{margin-left:auto;flex-shrink:0}
+.chapterName{padding-left:20px;border-left:1px solid #343a49;height:22px;margin-left:6px;letter-spacing:1.1px;color:#acb7cc;gap:8px}
 .guidePager{font-size:12px;color:#cbd3e4;font-weight:600;gap:9px}
 .guidePager button{border:1px solid var(--line);background:var(--panel);width:36px;height:34px}
 .guidePager button:disabled{opacity:.35;cursor:default}
@@ -49,16 +51,24 @@
 .guideHint .link{flex-shrink:0;margin-left:auto;color:var(--blue)}
 .guideGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:15px;align-items:start}
 .guideCard{min-width:0;overflow:hidden}
-.guideArt{display:flex;gap:8px;align-items:center;min-height:107px;padding:8px 13px 8px 8px;background:linear-gradient(120deg,color-mix(in srgb,var(--tint) 25%,#131824),#161922 90%);border-bottom:1px solid var(--line)}
-.guideArt img{width:33%;height:90px;filter:drop-shadow(0 4px 1px #0a0d1f66)}
-.guideArt small{font-weight:670;color:var(--tint);font-size:11px}
+.guideArt{display:flex;gap:8px;align-items:center;min-height:107px;padding:8px 13px 8px 8px;position:relative;border-bottom:1px solid var(--line)}
+.guideArt>img{width:33%;height:90px;filter:drop-shadow(0 4px 1px #0a0d1f66)}
+.guideArt small{font-weight:670;color:color-mix(in srgb,var(--tint) 56%,white);font-size:11px}
 .guideArt h3{font-size:16px;letter-spacing:-.45px;line-height:1.2;margin:4px 0 7px;overflow-wrap:anywhere}
-.guideArt .type{font-size:9px;min-width:0;padding:0 7px;line-height:18px;margin:1px 4px 0 0}
+.guideArt .type{background:#0b1020a6;color:color-mix(in srgb,var(--type) 75%,white);font-size:9px;min-width:0;padding:0 7px;line-height:18px;margin:1px 4px 0 0}
+/* Fade a single type into the panel, or blend both types in game order. */
+.guideArt{background:linear-gradient(90deg,
+  color-mix(in srgb,var(--from) 42%,#101424),
+  color-mix(in srgb,var(--from) 28%,#101424) 32%,
+  color-mix(in srgb,var(--to) 29%,#101424) 70%,
+  color-mix(in srgb,var(--to) 42%,#101424))}
+.guideArt .heldItem{align-self:flex-start;flex:none;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#0b0f1e66;border:1px solid #ffffff21;margin-left:auto}
+.heldItem img{width:32px;height:32px;filter:drop-shadow(0 2px 1px #02040988)}
 .guideTraits{display:grid;grid-template-columns:auto 1fr;gap:7px;font-size:12px;padding:14px 16px 12px;color:var(--dim)}
 .guideTraits b{color:var(--text);font-weight:570;text-align:right}
 .guideCard ul{border-block:1px solid var(--line);margin:0 16px;padding:10px 0;list-style:none;display:grid;grid-template-rows:repeat(4,minmax(24px,auto))}
 .guideCard li{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:540}
-.guideCard li:before{content:"";background:var(--move);width:7px;height:7px;border-radius:50%}
+.guideCard li:before{flex:none;content:"";background:var(--move);width:7px;height:7px;border-radius:50%}
 .guideCard summary{line-height:41px;cursor:pointer;font-size:12px;gap:7px;padding:0 16px;color:#bac4d9;list-style:none}
 .guideCard summary::-webkit-details-marker{display:none}
 .guideCard summary span{margin-left:auto;color:#d1b2fc;gap:3px;font-weight:620}
@@ -69,10 +79,91 @@
 .guideVs{width:100%;border-radius:0;padding:11px 6px;color:#b0c5ef;background:#1c2130;font-size:12px}
 .guideBottom{margin-top:18px}
 .guideBottom button{height:auto;min-height:42px;padding:8px 14px}
-@media(min-width:1280px){#guide{width:min(1470px,94%)}.guideLayout{grid-template-columns:290px minmax(0,1fr)}.guideArt h3{font-size:18px}.guideCard li,.guideTraits{font-size:13px}}
+/* Landscape tablets and desktop: keep two rows of three visible. */
+@media(min-width:1024px){
+  body:has(#guide:not([hidden])) .wrap.nav{height:62px;width:min(1470px,94%)}
+  #guide{width:min(1470px,94%);padding-bottom:env(safe-area-inset-bottom)}
+  .guideHeading{min-height:60px;padding:0;gap:14px}
+  .guideHeading h1{font-size:23px}
+  .guideParty{font-size:13px}
+  .guideSprites img{width:42px;height:38px}
+  .guideLayout{grid-template-columns:clamp(228px,calc(25vw - 48px),272px) minmax(0,1fr);gap:18px}
+  .guideRail{height:668px;max-height:calc(100dvh - 128px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .guideScroll{flex:1}
+  .chapterRow{padding:11px 7px;font-size:13px}
+  .chapterRow small{font-size:12px}
+  .guideBottom,.sampleHint{display:none}
+  .guideTop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+  .guideBanner{grid-area:1/1/2/3;min-height:78px;padding:10px 175px 10px 21px;gap:16px;background-position:center 54%}
+  .battlePlace{font-size:10.5px;letter-spacing:1.25px}
+  #guideTitle{font-size:23px;display:inline-flex;margin:6px 0 0;vertical-align:baseline}
+  .fightKind{font-size:12px;margin-left:13px;padding-left:13px;border-left:1px solid #ffffff42;display:inline-block;vertical-align:2px}
+  .guideActions{flex-direction:row-reverse;margin-left:auto;gap:9px}
+  .guideActions button{height:36px;font-size:12px;padding:0 13px;border-radius:8px}
+  .guidePager{grid-area:1/2;z-index:1;gap:8px;padding-left:16px;margin-right:16px;border-left:1px solid #ffffff38;color:white}
+  .guidePager button{background:#111420b8;border-color:#ffffff38;width:32px;height:34px}
+  .guideOptions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .guideHint,.variants{margin-top:6px}
+  .guideHint{padding:5px 10px}
+  .variants button{padding:7px 10px}
+  .guideGrid{gap:12px;margin-top:12px}
+  .guideCard{border-radius:13px;container-type:inline-size}
+  .guideArt{min-height:83px;padding:3px 10px 3px 7px;gap:9px}
+  .guideArt>img{height:74px;width:min(27.5%,80px)}
+  .guideArt .heldItem{margin-top:5px}
+  .guideArt h3{font-size:17px;margin:2px 0 4px}
+  .guideArt small{font-size:11.5px}
+  .guideArt .type{line-height:17px}
+  .guideTraits{padding:8px 15px;gap:5px;line-height:16px;font-size:12.5px}
+  .guideCard ul{grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,minmax(21px,auto));padding:6px 0;gap:2px 8px;margin:0 14px}
+  .guideCard li{font-size:12px;gap:7px;letter-spacing:-.15px}
+  .guideCard summary{line-height:32px;padding:0 14px}
+  .guideVs{min-height:34px;padding:5px;font-size:12px}
+  @container (max-width:280px){
+    .guideArt{gap:6px;padding-inline:6px}
+    .guideArt h3{font-size:15px}
+    .guideArt .heldItem{width:32px;height:32px}
+    .guideCard ul{margin-inline:9px;column-gap:5px}
+    .guideCard li{gap:5px;font-size:11.5px}
+  }
+}
+@media(min-width:1024px) and (max-height:850px){
+  .battlePage:has(.variants,.guideHint:not(.sampleHint)) .guideGrid{margin-top:7px;row-gap:8px}
+  .battlePage:has(.variants,.guideHint:not(.sampleHint)) .guideTraits{padding-block:5px;row-gap:3px}
+  .battlePage:has(.variants,.guideHint:not(.sampleHint)) .guideCard ul{padding-block:4px}
+}
+@media(min-width:1024px) and (max-width:1179px){
+  .guideLayout{grid-template-columns:212px minmax(0,1fr);gap:12px}
+  .guideGrid{column-gap:8px}
+  .guideCard li{line-height:12px}
+  .guideArt h3{line-height:1.1}
+  .guideArt .type{padding-inline:5px}
+  .guideBanner{padding:6px 145px 6px 14px;gap:6px}
+  .guidePager{padding-left:8px;margin-right:10px;gap:5px}
+  .guideActions button{padding-inline:8px;gap:5px}
+  #guideTitle{display:block;font-size:20px;margin:3px 0}
+  .fightKind{display:block;font-size:11px;border:0;margin:0;padding:0}
+  .guideHint{font-size:11px;line-height:1.25}
+  .variants{flex-shrink:0}
+  .variants button{padding-inline:6px}
+}
+@media(min-width:1024px) and (max-height:800px){
+  body:has(#guide:not([hidden])) .wrap.nav{height:54px}
+  .guideHeading{min-height:48px}
+  .guideCard summary{line-height:29px}
+  .guideVs{min-height:31px}
+  .guideHint,.variants{margin-top:4px}
+  .guideOptions .guideHint{padding-block:3px}
+  .variants button{padding-block:5px}
+  .guideGrid{margin-top:8px;row-gap:8px}
+  .guideArt{min-height:74px}
+  .guideArt>img{height:66px}
+  .guideTraits{padding-block:5px;row-gap:3px}
+  .guideCard ul{padding-block:4px}
+}
 @media(min-width:721px) and (max-width:1180px){header .wrap.nav{gap:18px}header nav{gap:15px}header .navtools{gap:6px}}
 @media(min-width:721px) and (max-width:875px){header nav button svg{display:none}header .brand{font-size:18px}header .navtools .primary{padding:0 8px}}
-@media(max-width:1100px){.guideGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.guideLayout{grid-template-columns:230px minmax(0,1fr);gap:15px}}
+@media(max-width:1023px){.guideGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.guideLayout{grid-template-columns:230px minmax(0,1fr);gap:15px}}
 @media(max-width:900px){
   .guideRail,.chapterName{display:none}
   .guideTop .findBattle{display:flex;min-width:45%}
@@ -103,7 +194,7 @@
   .guideCard li,.guideTraits{font-size:13px}
   .guideCard ul{grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,minmax(28px,auto));column-gap:6px}
   .guideVs{min-height:42px}
-  .guideArt img{width:95px}
+  .guideArt>img{width:min(30%,95px)}
   .guideTop{gap:4px}
 }
 @media(max-width:374px){header nav svg{display:none}.guideSprites img{width:28px}.guidePager{gap:4px}.guideActions button{font-size:11px}}
