@@ -91,6 +91,7 @@ function guideList(){
     return head+btn('guidePick '+i,'<span class="number">'+(done?icon('Check',15):String(i+1).padStart(2,'0'))+'</span><span><b>'+esc(row.name)+'</b><small>'+esc(row.area)+'</small></span>'+(i===cursor?icon('ChevronRight',16):''),'chapterRow'+(done?' complete':'')+(i===cursor?' selected':''))
   }).join('')
 }
+const guideColors={...color,Ground:'#bc793d',Water:'#348ef5',Psychic:'#ff5e9c',Poison:'#bc52df'}
 function guideCard(set,slot,ally=false){
   const level=trainerLevel(set)
   const m=makeMon(set.species,level,{...set,level})
@@ -102,8 +103,10 @@ function guideCard(set,slot,ally=false){
     const type=moveDex[name]?.type
     return '<li style="--move:'+color[type]+'" title="'+esc(type)+'">'+esc(name)+'</li>'
   }).join('')
-  return '<article class="guideCard surface" style="--tint:'+color[p.types[0]]+'">'+
-    '<div class="guideArt">'+img(m.species,true)+'<div><small>Lv. '+level+(m.gender==='M'?'  ♂':m.gender==='F'?'  ♀':'')+'</small><h3>'+esc(m.species)+'</h3><div>'+p.types.map(typeTag).join('')+'</div></div></div>'+
+  const [primary,secondary]=p.types
+  const item=guideItems[m.item]?'<span class="heldItem" title="'+esc(m.item)+'"><img src="'+guideItems[m.item]+'" alt=""></span>':''
+  return '<article class="guideCard surface" style="--tint:'+color[primary]+';--from:'+guideColors[primary]+';--to:'+(guideColors[secondary]||'#1f2435')+'">'+
+    '<div class="guideArt">'+img(m.species,true)+'<div><small>Lv. '+level+(m.gender==='M'?'  ♂':m.gender==='F'?'  ♀':'')+'</small><h3>'+esc(m.species)+'</h3><div>'+p.types.map(typeTag).join('')+'</div></div>'+item+'</div>'+
     '<div class="guideTraits"><span>Ability</span><b>'+esc(m.ability)+'</b><span>Item</span><b>'+esc(m.item||'None')+'</b><span>Nature</span><b>'+esc(m.nature)+'</b></div>'+
     '<ul>'+moves+'</ul><details><summary>'+icon('ChartNoAxesColumn',15)+'Stats <span>'+icon('Zap',13)+p.stats.spe+' Spe</span>'+icon('ChevronDown',14)+'</summary>'+
     '<div class="guideStats">'+cells('',statLabels)+cells('Base',p.species.baseStats)+cells('IV',p.ivs)+cells('EV',p.evs)+cells('Total',p.stats)+'</div></details>'+
@@ -132,19 +135,19 @@ function renderGuide(){
   const same=guide.dataset.key===key
   guide.dataset.key=key
   guide.innerHTML='<div class="guideHeading"><h1>Battle guide</h1>'+btn('settings','<span class="dot"></span>'+game.mode+icon('ChevronDown',13),'mode')+
-    '<div class="spacer"></div>'+party+'</div>'+
+    '<span class="chapterName">'+icon('BookOpen',16)+esc(row.chapter)+'</span><div class="spacer"></div>'+party+'</div>'+
     '<div class="guideLayout"><aside class="guideRail surface">'+search+
       '<div class="guideScroll">'+guideList()+'</div><div class="guideProgress"><span>'+number+' of '+encounters.length+' cleared</span><progress max="'+encounters.length+'" value="'+number+'"></progress></div></aside>'+
-    '<section class="battlePage"><div class="guideTop">'+search+'<span class="chapterName">'+icon('BookOpen',16)+esc(row.chapter)+'</span>'+guidePager()+'</div>'+
+    '<section class="battlePage"><div class="guideTop">'+search+guidePager()+
     '<div class="guideBanner surface"><div><div class="battlePlace">'+esc(row.area)+' &nbsp; / &nbsp; Cap '+row.cap+'</div>'+
     '<h2 tabindex="-1" id="guideTitle">'+esc(row.name)+'</h2><div class="fightKind">'+(isDouble?'Doubles':'Singles')+
     (row.chain?' · Back-to-back '+row.chain:'')+(partner?' · Partner '+esc(partner.name.split(' ').at(-1)):'')+' · '+(scaled?'Scales with your party':'Fixed levels')+'</div></div>'+
     '<div class="guideActions">'+btn('guideLoad',icon('Calculator')+'Open calculator','primary')+
-    '<button data-do="guideDone" aria-pressed="'+done+'">'+icon(done?'CheckCircle':'CircleDot',16)+(done?'Cleared':'Mark cleared')+'</button></div></div>'+
-    variants+
-    (sample?'<div class="guideHint">'+icon('Info')+'<span>Using the sample team. Import a save to use your party.</span>'+btn('import','Import save','link')+'</div>':'')+
+    '<button data-do="guideDone" aria-pressed="'+done+'">'+icon(done?'CheckCircle':'CircleDot',16)+(done?'Cleared':'Mark cleared')+'</button></div></div></div>'+
+    '<div class="guideOptions">'+variants+
+    (sample?'<div class="guideHint sampleHint">'+icon('Info')+'<span>Using the sample team. Import a save to use your party.</span>'+btn('import','Import save','link')+'</div>':'')+
     (effect?'<div class="guideHint">'+icon('Shield')+'<span>Hardcore · '+esc(effect.toLowerCase())+'</span></div>':'')+
-    '<div class="guideGrid">'+team.party.map((m,i)=>guideCard(m,i)).join('')+'</div>'+
+    '</div><div class="guideGrid">'+team.party.map((m,i)=>guideCard(m,i)).join('')+'</div>'+
     (partner?'<h3>Partner team · '+esc(partner.name)+'</h3><div class="guideGrid">'+partner.party.map((m,i)=>guideCard(m,i,true)).join('')+'</div>':'')+
     '<div class="guideBottom">'+(prev?btn('guidePick '+(cursor-1),icon('ChevronLeft')+esc(prev.name),'secondary'):'<span></span>')+
     (next?btn('guidePick '+(cursor+1),'Next · '+esc(next.name)+icon('ChevronRight'),'secondary'):'')+'</div></section></div>'
