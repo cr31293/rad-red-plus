@@ -2309,6 +2309,7 @@
 
   function rrResolveLevel(speciesId, exp, fallbackLevel) {
     var growthRate = rrGrowthRatesBySpeciesId[speciesId];
+    if (exp === 0 && fallbackLevel == null) return 1;
     if (Number.isInteger(growthRate)) {
       for (var level = RR_MAX_LEVEL; level >= 1; level--) {
         if (exp >= rrExperienceForLevel(growthRate, level)) {
@@ -2576,6 +2577,10 @@
       };
     }
 
+    return rrReadRandomizerInfo(bytes, trainerSector, gameSector);
+  }
+
+  function rrReadRandomizerInfo(bytes, trainerSector, gameSector) {
     var randomizationFlags = rrReadU8(bytes, trainerSector + RR_RANDOMIZATION_BITFLAG);
     return {
       valid: true,
@@ -2790,6 +2795,8 @@
 
   return {
     parseParty: rrParsePartyMon,
+    parseBox: rrParseBoxMon,
+    readRandomizerInfo: rrReadRandomizerInfo,
     parseRadicalRedSaveFile: parseRadicalRedSaveFile,
     __test: {
       decodePackedMoveIds: rrDecodePackedMoveIds,

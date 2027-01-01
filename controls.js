@@ -1,13 +1,14 @@
 function stopWatch(){clearInterval(timer);watch=null}
-function replaceTeam(team,source,live=false){
+function replaceTeam(team,source,live=false,pc=game.pc||[]){
   const old=active(0)
   game.team=team.map(m=>makeMon(m.species,m.level,m))
+  game.pc=pc
   game.index[0]=live?Math.max(0,team.findIndex(m=>m.species===old.species)):0
   game.source=source
   scaleTeam()
   if(!live)close()
   render()
-  toast(source+' · '+team.length+' Pokémon loaded')
+  toast(source+' · '+team.length+' in party · '+pc.length+' in PC')
 }
 function showError(e){
   if(e.name==='AbortError')return
@@ -25,7 +26,7 @@ async function readFile(file,handle=null){
   const result=saveReader.parse(await file.arrayBuffer())
   if(handle&&watch!==handle)return
   if(!handle)stopWatch()
-  replaceTeam(result.team,result.format,Boolean(handle))
+  replaceTeam(result.team,result.format,Boolean(handle),result.pc)
   if(handle)handle.stamp=file.lastModified
 }
 async function startWatch(){
@@ -109,6 +110,19 @@ function action(command){
     case 'jump':return $(s===2?'#report':'.side'+s).scrollIntoView({behavior:'smooth'})
     case 'close':return close()
     case 'team':return openTeam()
+    case 'pc':return openPC()
+    case 'pcPick':return choosePartySlot(s)
+    case 'pcMove':{
+      const entry=game.pc[s],outgoing=game.team[i]
+      if(!entry||i>game.team.length||i>=6)return
+      game.team[i]=makeMon(entry.mon.species,entry.mon.level,entry.mon)
+      if(outgoing)entry.mon=outgoing
+      else game.pc.splice(s,1)
+      game.index[0]=i
+      game.source='Custom team'
+      scaleTeam()
+      break
+    }
     case 'notes':{
       panel('Battle notes','<p>'+esc(trainer().name)+' · '+esc(game.key)+'</p><textarea maxlength="8000" spellcheck="true" aria-label="Battle notes" placeholder="Plan your lead, switches and damage rolls…">'+esc(game.notes?.[game.key]||'')+'</textarea><div class="actions">'+btn('close','Cancel','secondary')+btn('saveNotes','Save notes','primary')+'</div>')
       return

@@ -7,6 +7,7 @@ const saveReader = (() => {
   const moves = new Map(Object.keys(calc.MOVES[9]).map(n=>[calc.toID(n),n]))
   moves.set('infernoparade','Infernal Parade')
   moves.set('soupercellslam','Supercell Slam')
+  const slotSize=58,boxSize=30*slotSize
   const stats = ['hp','atk','def','spe','spa','spd']
   const u16=(b,i)=>b[i]|b[i+1]<<8
   const u32=(b,i)=>(u16(b,i)|u16(b,i+2)<<16)>>>0
@@ -33,18 +34,27 @@ const saveReader = (() => {
       &&[44,46,48,50].every(j=>u16(b,i+j)<1024)
       &&[90,92,94,96,98].every(j=>u16(b,i+j)>0&&u16(b,i+j)<1100)
   }
-  function readMon(b,i,slot,info){
-    const data=radicalRedSaveReader.parseParty(b.subarray(i,i+100),slot,info,{})
-    const status=u32(b,i+80), packed=u32(b,i+72)
+  function readMon(b,i,slot,info,boxed=false){
+    const data=boxed
+      ?radicalRedSaveReader.parseBox(b.subarray(i,i+slotSize),slot,info,{})
+      :radicalRedSaveReader.parseParty(b.subarray(i,i+100),slot,info,{})
+    if(!data)return null
+    const name=species.get(calc.toID(data.speciesName))
+    const packed=u32(b,i+(boxed?54:72))
+    if(!name||(packed&0x40000000))return null // Unsupported form or egg
     const mon={
-      species:species.get(calc.toID(data.speciesName)),level:b[i+84],
+      species:name,level:boxed?data.level:b[i+84],
       gender:data.gender,ability:data.abilityName,nature:data.natureName,item:data.itemName||'',
       moves:data.moveNames.map(n=>moves.get(calc.toID(n))||'(No Move)'),
-      ivs:{},evs:{},hp:u16(b,i+86),savedMax:u16(b,i+88),
-      status:status&7?'slp':status&128?'tox':status&8?'psn':status&16?'brn':status&32?'frz':status&64?'par':'',
-      egg:Boolean(packed&0x40000000)
+      ivs:{},evs:{}
     }
-    stats.forEach((s,j)=>{mon.ivs[s]=packed>>>(5*j)&31;mon.evs[s]=b[i+56+j]})
+    if(!boxed){
+      const status=u32(b,i+80)
+      mon.hp=u16(b,i+86)
+      mon.savedMax=u16(b,i+88)
+      mon.status=status&7?'slp':status&128?'tox':status&8?'psn':status&16?'brn':status&32?'frz':status&64?'par':''
+    }
+    stats.forEach((s,j)=>{mon.ivs[s]=packed>>>(5*j)&31;mon.evs[s]=b[i+(boxed?44:56)+j]})
     mon.item=items.get(calc.toID(mon.item))||itemAliases[mon.item]||mon.item
     if(mon.item==='Applite')mon.item=mon.species==='Appletun'?'Appletunite':'Flapplite'
     if(mon.ability==='Pheonix Down')mon.ability='Phoenix Down'
@@ -61,9 +71,57 @@ const saveReader = (() => {
       const i=start+s*100
       if(!valid(b,i))return null
       const m=readMon(b,i,s,info)
-      if(!m.egg)team.push(m)
+      if(m)team.push(m)
     }
     return team.length?team:null
+  }
+  // CFRU compresses each PC slot to 58 bytes. Keep physical positions even
+  // when a box has gaps or contains multiple members of the same species.
+  function readBoxes(storage,info){
+    const pc=[]
+    for(let i=0;i<25*30;i++){
+      const offset=i*slotSize,sp=u16(storage,offset+28)
+      if(!sp||sp===0xffff)continue
+      const slot=i%30+1
+      const mon=readMon(storage,offset,slot,info,true)
+      if(mon)pc.push({box:Math.floor(i/30)+1,slot,mon})
+    }
+    return pc
+  }
+  function batteryStorage(b,sections){
+    const storage=new Uint8Array(25*boxSize)
+    // Reassemble each region without sector footers. A record may straddle
+    // two sectors, even when their physical order wraps around the save bank.
+    function region(firstBox,count,offset,parts){
+      const end=(firstBox-1+count)*boxSize
+      let dest=(firstBox-1)*boxSize
+      for(const [index,part] of parts.entries()){
+        const size=Math.min(0xff0-offset,end-dest)
+        if(part!=null){
+          // Skip partial records next to a missing or out-of-date section.
+          const start=parts[index-1]==null?(slotSize-dest%slotSize)%slotSize:0
+          const stop=parts[index+1]==null?size-(dest+size)%slotSize:size
+          storage.set(b.subarray(part+offset+start,part+offset+stop),dest+start)
+        }
+        dest+=size
+        offset=0
+        if(dest>=end)break
+      }
+    }
+    region(1,19,4,sections.slice(5,14))
+    // Sectors 30 and 31 are shared across both banks of a 128 KiB save.
+    if(b.length>=0x20000)region(20,3,0xb0c,[0x1e000,0x1f000])
+    region(23,2,0x1f08-0xff0,[sections[2],sections[3]])
+    region(25,1,0xb0,[sections[0]])
+    return storage
+  }
+  function memoryStorage(b,base){
+    // CFRU sPokemonBoxMonPtrs, relative to the start of EWRAM.
+    const storage=new Uint8Array(25*boxSize)
+    for(const [first,count,address] of [[1,19,0x29318],[20,3,0x3cb44],[23,2,0x27434],[25,1,0x24638]]){
+      storage.set(b.subarray(base+address,base+address+count*boxSize),(first-1)*boxSize)
+    }
+    return storage
   }
   function parse(raw){
     let b=new Uint8Array(raw)
@@ -85,10 +143,16 @@ const saveReader = (() => {
       }
       slots.sort((x,y)=>(y.seq-x.seq)|0)
       if(slots.length){
-        const {i}=slots[0]
-        const info=radicalRedSaveReader.__test.readRandomizerSaveInfo(b)
+        const {i,seq}=slots[0],bank=i<0xe000?0:0xe000
+        const sections=Array(14)
+        for(let pos=bank;pos<bank+0xe000;pos+=4096){
+          const id=u16(b,pos+0xff4)
+          if(id<14&&u32(b,pos+0xff8)===0x08012025&&u32(b,pos+0xffc)===seq)sections[id]=pos
+        }
+        const info=sections[0]!=null&&sections[4]!=null
+          ?radicalRedSaveReader.readRandomizerInfo(b,sections[0],sections[4]):{}
         const team=party(b,i+56,b[i+52],info)
-        if(team)return {team,format:'Battery save'}
+        if(team)return {team,pc:readBoxes(batteryStorage(b,sections),info),format:'Battery save'}
       }
     }
     // VBA-M and Delta serialize EWRAM after a variable-sized CPU/IWRAM prefix.
@@ -102,8 +166,9 @@ const saveReader = (() => {
       for(let base=min;base<=max;base++){
         const start=base+0x24284,count=b[base+0x24029]
         if(count<1||count>6||!valid(b,start))continue
-        const team=party(b,start,count,{})
-        if(team)return {team,format:mgba?'mGBA state':vba?'Delta / VBA state':'GBA memory'}
+        const info=radicalRedSaveReader.readRandomizerInfo(b,base+0x24588,base+0x2552c+3*0xff0)
+        const team=party(b,start,count,info)
+        if(team)return {team,pc:readBoxes(memoryStorage(b,base),info),format:mgba?'mGBA state':vba?'Delta / VBA state':'GBA memory'}
       }
     }
     throw Error('No playable Rad Red 4.1 party found. In Delta, save in-game and use Manage Save File → Export Save File. Choose the resulting .sav here.')

@@ -36,8 +36,25 @@ function openTrainers(){
 function openTeam(){
   panel('My team','<div class="between"><p>'+esc(game.source)+' · '+game.team.length+' / 6</p>'+btn('import',icon('Upload',15)+'Import save','link')+'</div>'+
     game.team.map((m,i)=>'<div class="teamEdit">'+btn('slot 0 '+i,img(m.species)+'<span><b>'+esc(m.species)+'</b><small>Lv. '+m.level+' · '+esc(m.ability)+' · '+esc(m.item||'No item')+'</small></span>','choice '+(i===game.index[0]?'chosen':''))+btn('species 0 '+i,icon('ArrowLeftRight'),'icon','Replace')+(game.team.length>1?btn('remove '+i,icon('Trash2'),'icon','Remove'):'')+'</div>').join('')+
+    (game.pc?.length?btn('pc',icon('Boxes')+'Browse PC ('+game.pc.length+')','secondary wide'):'')+
     (game.team.length<6?btn('species 0 '+game.team.length,icon('Plus')+'Add Pokémon','secondary wide'):'')+
     '<div class="actions">'+btn('paste',icon('FileText')+'Paste sets','secondary')+btn('export',icon('Download')+'Export team','secondary')+'</div>')
+}
+function openPC(){
+  picker('PC boxes',game.pc.map(({box,slot,mon:m},i)=>({
+    text:[m.species,'Box '+box,m.ability,m.item,m.nature,...m.moves].join(' '),
+    action:'pcPick '+i,
+    html:()=>img(m.species)+'<div class="coach"><b>'+esc(m.species)+' · Lv. '+m.level+'</b><small>'+esc(m.ability)+' · '+esc(m.item||'No item')+'</small></div><small>Box '+box+' · '+slot+'</small>'
+  })),'Search Pokémon, box, move, ability or item',btn('team','Back to my team','link'))
+}
+function choosePartySlot(index){
+  const {mon:m,box,slot}=game.pc[index]
+  panel('Box '+box+' · Slot '+slot,
+    '<h3>'+esc(m.species)+' · Lv. '+m.level+'</h3><p>'+esc([m.nature,m.ability,m.item].filter(Boolean).join(' · '))+'<br>'+esc(m.moves.join(' / '))+'</p>'+
+    (game.team.length<6?btn('pcMove '+index+' '+game.team.length,icon('Plus')+'Add to party','primary wide'):'')+
+    '<h3>Swap with a party member</h3>'+
+    game.team.map((p,i)=>btn('pcMove '+index+' '+i,img(p.species)+'<b>'+esc(p.species)+'</b><small>Lv. '+p.level+'</small>','choice')).join('')+
+    '<p>Changes only affect the calculator.'+(watch?' The next file update will reload your party and PC.':'')+'</p>'+btn('pc','Back to PC','link'))
 }
 function movePicker(s,i){
   picker('Choose move',allMoves.map((n,j)=>({text:n+' '+moveDex[n].type,active:active(s).moves[i]===n,action:'pickMove '+s+' '+i+' '+j,html:()=>typeTag(moveDex[n].type)+'<b>'+esc(n)+'</b><small>'+moveDex[n].category+' · '+(moveDex[n].bp||'—')+'</small>'})),'Search move or type')
@@ -80,7 +97,7 @@ function settings(){
     '<div class="actions">'+btn('about','Data & mechanics','link')+btn('close','Done','primary')+'</div>')
 }
 function imports(){
-  panel('Import save','<p>Read your current party from a save or state. This replaces your team. The file stays on this device.</p>'+
+  panel('Import save','<p>Import your party and PC boxes from a save or state. This replaces both in the calculator. Browse your PC under My team. The file stays on this device.</p>'+
     btn('browse',icon('FileUp',28)+'<b>Choose save or drop it here</b><small>.sav · .svs · .sgm · .ss0–9 · .srm</small>','drop')+
     (watch?btn('stop',icon('RefreshCw')+'Stop watching','secondary wide'):window.showOpenFilePicker?btn('watch',icon('RefreshCw')+'Watch a local file','secondary wide'):'')+
     '<h3>Delta on iPhone or iPad</h3><p>Long-press the game, then choose Manage Save File → Export Save File. Save to Files and choose it above. For a snapshot, open Save States, long-press a state and export it. Re-import after each update.</p>'+
