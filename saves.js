@@ -1,4 +1,4 @@
-// Everything here operates on a file the player picked. No network or file writes.
+// Parse a local save, state or a read-only snapshot of the party.
 const saveReader = (() => {
   Object.assign(radicalRedSaveConstants.mons,{1191:'Cramorant-Gorging',1064:'Silvally-Fairy',725:'Arceus-Bug',1073:'Magearna-Original'})
   const species = new Map(Object.keys(calc.SPECIES[9]).map(n=>[calc.toID(n),n]))
@@ -12,13 +12,13 @@ const saveReader = (() => {
   const u16=(b,i)=>b[i]|b[i+1]<<8
   const u32=(b,i)=>(u16(b,i)|u16(b,i+2)<<16)>>>0
   const text=(b,i,n)=>String.fromCharCode(...b.subarray(i,i+n))
-  function decompress(data) {
+  function decompress(data,limit=8*1024*1024) {
     const decoder = new pako.Inflate({chunkSize:32768})
     let total=0
     const chunks=[]
     decoder.onData=b=>{
       total+=b.length
-      if(total>8*1024*1024) throw Error('State exceeds the supported GBA memory size.')
+      if(total>limit) throw Error('State exceeds the supported GBA memory size.')
       chunks.push(b)
     }
     if(!decoder.push(data,true)||decoder.err)throw Error('Could not unpack this state. Try exporting a new save.')
@@ -26,6 +26,36 @@ const saveReader = (() => {
     let offset=0
     for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length}
     return raw
+  }
+  function retroArch(b){
+    const invalid=()=>Error('Incomplete RetroArch file. Try the game’s .srm save.')
+    if(text(b,0,6)==='#RZIPv'){
+      if(b[6]!==1)throw Error('Unsupported RetroArch compression. Use an uncompressed save or state.')
+      const chunk=u32(b,8),size=u32(b,12)
+      if(b[7]!==35||!size||size>8388608||u32(b,16)||!chunk)throw invalid()
+      const raw=new Uint8Array(size)
+      for(let pos=20,offset=0;offset<size;offset+=chunk){
+        const length=u32(b,pos)
+        pos+=4
+        if(!length||pos+length>b.length)throw invalid()
+        const expected=Math.min(chunk,size-offset)
+        const part=decompress(b.subarray(pos,pos+length),expected)
+        if(part.length!==expected)throw invalid()
+        raw.set(part,offset)
+        pos+=length
+      }
+      b=raw
+    }
+    if(text(b,0,7)==='RASTATE'){
+      for(let pos=8;pos+8<=b.length;){
+        const length=u32(b,pos+4)
+        if(pos+8+length>b.length)throw invalid()
+        if(text(b,pos,4)==='MEM ')return b.subarray(pos+8,pos+8+length)
+        pos+=8+Math.ceil(length/8)*8
+      }
+      throw invalid()
+    }
+    return b
   }
   function valid(b,i){
     const level=b[i+84],max=u16(b,i+88),sp=u16(b,i+32)
@@ -43,7 +73,7 @@ const saveReader = (() => {
     const packed=u32(b,i+(boxed?54:72))
     if(!name||(packed&0x40000000))return null // Unsupported form or egg
     const mon={
-      species:name,level:boxed?data.level:b[i+84],
+      species:name,level:boxed?data.level:b[i+84],pid:data.pid,
       gender:data.gender,ability:data.abilityName,nature:data.natureName,item:data.itemName||'',
       moves:data.moveNames.map(n=>moves.get(calc.toID(n))||'(No Move)'),
       ivs:{},evs:{}
@@ -126,6 +156,7 @@ const saveReader = (() => {
   function parse(raw){
     let b=new Uint8Array(raw)
     if(b.length>8*1024*1024)throw Error('Select a save or save state, not the game ROM.')
+    b=retroArch(b)
     if((b[0]===31&&b[1]===139)||(b[0]===120&&[1,94,156,218].includes(b[1])&&b.length>0x20010))b=decompress(b)
     if(text(b,1,3)==='PNG'){
       for(let pos=8;pos+12<=b.length;){
@@ -171,7 +202,7 @@ const saveReader = (() => {
         if(team)return {team,pc:readBoxes(memoryStorage(b,base),info),format:mgba?'mGBA state':vba?'Delta / VBA state':'GBA memory'}
       }
     }
-    throw Error('No playable Rad Red 4.1 party found. In Delta, save in-game and use Manage Save File → Export Save File. Choose the resulting .sav here.')
+    throw Error('No playable Rad Red 4.1 party found. Save in-game and choose the game’s .srm or .sav file.')
   }
   return {parse}
 })()

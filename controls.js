@@ -1,14 +1,25 @@
-function stopWatch(){clearInterval(timer);watch=null}
-function replaceTeam(team,source,live=false,pc=game.pc||[]){
-  const old=active(0)
+function stopWatch(){
+  clearInterval(watch?.timer)
+  watch?.handle.release?.()
+  watch=null
+}
+function replaceTeam(team,source,live=false,pc){
+  const old=active(0),slot=game.index[0]
   game.team=team.map(m=>makeMon(m.species,m.level,m))
-  game.pc=pc
-  game.index[0]=live?Math.max(0,team.findIndex(m=>m.species===old.species)):0
+  if(pc){
+    game.pc=pc
+    if(!live)game.pcBox=pc[0]?.box||1
+  }
+  // A personality value follows a Pokémon through swaps and evolution.
+  // Changing nature can change that value, so keep its slot when possible.
+  let next=live?team.findIndex(m=>m.pid===old.pid):-1
+  if(live&&next<0)next=team[slot]?.species===old.species?slot:team.findIndex(m=>m.species===old.species)
+  game.index[0]=Math.max(0,next)
   game.source=source
   scaleTeam()
   if(!live)close()
   render()
-  toast(source+' · '+team.length+' in party · '+pc.length+' in PC')
+  if(!live)toast((watch?'Live sync on':source)+' · '+team.length+' in party'+(pc?' · '+pc.length+' in PC':''))
 }
 function showError(e){
   if(e.name==='AbortError')return
@@ -20,43 +31,81 @@ function showError(e){
   $('.dialogBody').prepend(el)
   $('.dialogBody').scrollTop=0
 }
-async function readFile(file,handle=null){
-  if(!file)return
+async function readSave(file){
   if(file.size>8388608)throw Error('Select a GBA save or state, up to 8 MB.')
-  const result=saveReader.parse(await file.arrayBuffer())
-  if(handle&&watch!==handle)return
-  if(!handle){
-    stopWatch()
-    game.pcBox=result.pc[0]?.box||1
-  }
-  replaceTeam(result.team,result.format,Boolean(handle),result.pc)
-  if(handle)handle.stamp=file.lastModified
+  return saveReader.parse(await file.arrayBuffer())
 }
-async function startWatch(){
+function editing(){
+  return modal.open||document.activeElement?.matches('input,select,textarea')
+}
+async function refreshSave(){
+  const current=watch
+  if(!current||current.busy||editing())return
+  current.busy=true
   try{
-    const [handle]=await window.showOpenFilePicker({multiple:false})
-    const file=await handle.getFile()
-    await readFile(file)
-    watch=handle
-    handle.stamp=file.lastModified
-    render()
-    let busy=false,failed=0
-    timer=setInterval(async()=>{
-      if(busy||watch!==handle||modal.open||document.activeElement.matches('input,select'))return
-      busy=true
-      try{
-        const file=await handle.getFile()
-        if(handle.stamp!==file.lastModified)await readFile(file,handle)
-        failed=0
-      }catch(e){
-        if(++failed>=3){stopWatch();render();toast('Watch stopped. Re-select the file to reconnect.')}
-      }finally{busy=false}
-    },1500)
-  }catch(e){showError(e)}
+    const file=await current.handle.getFile()
+    // Some emulators keep the battery file open, delaying timestamp changes.
+    // Read small saves directly. Avoid unpacking unchanged large states.
+    if(file.size>0x20010&&current.stamp===file.lastModified&&current.size===file.size&&!current.retrying)return
+    const result=await readSave(file)
+    if(watch!==current||editing())return
+    current.stamp=file.lastModified
+    current.size=file.size
+    const retrying=current.retrying
+    current.retrying=false
+    current.failures=0
+    // Comparing with the last import lets calculator edits survive unrelated writes.
+    const snapshot=JSON.stringify(result)
+    if(current.snapshot!==snapshot){
+      replaceTeam(result.team,result.format,true,current.handle.partyOnly?undefined:result.pc)
+      current.snapshot=snapshot
+    }else if(retrying)render()
+  }catch(e){
+    if(watch!==current||editing())return
+    if(e.name==='NotAllowedError'||e.name==='SecurityError'){
+      stopWatch()
+      render()
+      toast('File access lost. Choose the save again to reconnect.')
+    }else if(++current.failures===3){
+      current.retrying=true
+      render()
+      toast('Waiting for party data. Keeping the last team.')
+    }
+  }finally{current.busy=false}
 }
-$('#savefile').onchange=e=>{readFile(e.target.files[0]).catch(showError);e.target.value=''}
+async function importSave(file,handle=null){
+  if(!file)return
+  const result=await readSave(file)
+  stopWatch()
+  if(handle){
+    watch={handle,stamp:file.lastModified,size:file.size,snapshot:JSON.stringify(result),failures:0}
+    watch.timer=setInterval(refreshSave,1000)
+  }
+  replaceTeam(result.team,result.format,false,handle?.partyOnly?undefined:result.pc)
+}
+async function startWatch(direct=false){
+  let handle
+  try{
+    handle=window.radRedIPad?await radRedIPad.connect(direct):(await window.showOpenFilePicker({multiple:false}))[0]
+    if(!handle)return
+    await importSave(await handle.getFile(),handle)
+  }catch(e){
+    handle?.release?.()
+    showError(e)
+  }
+}
+window.addEventListener('focus',refreshSave)
+modal.addEventListener('close',refreshSave)
+$('#savefile').onchange=e=>{importSave(e.target.files[0]).catch(showError);e.target.value=''}
 document.addEventListener('dragover',e=>e.preventDefault())
-document.addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0]).catch(showError)})
+document.addEventListener('drop',async e=>{
+  e.preventDefault()
+  const file=e.dataTransfer.files[0]
+  if(!file)return
+  const item=e.dataTransfer.items[0]
+  const handle=await item?.getAsFileSystemHandle?.().catch(()=>null)
+  importSave(file,handle?.kind==='file'?handle:null).catch(showError)
+})
 modal.addEventListener('click',e=>{if(e.target===modal&&e.clientX!==0){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}})
 function change(el){
   const [prefix,...keys]=el.dataset.path.split('.')
@@ -173,7 +222,8 @@ function action(command){
     case 'trait':return traitPicker(s,b)
     case 'browse':return $('#savefile').click()
     case 'watch':return startWatch()
-    case 'stop':stopWatch();toast('Stopped watching');break
+    case 'retroarch':return startWatch(true)
+    case 'stop':stopWatch();toast('Sync stopped · Current team kept');break
     case 'export':return panel('Showdown export','<textarea readonly>'+esc(asText())+'</textarea><div class="actions">'+btn('copyTeam',icon('Copy')+'Copy team','primary')+'</div>')
     case 'copyTeam':return clip(asText())
     case 'paste':return panel('Import Showdown sets','<p>Paste up to six sets. Importing replaces your current team.</p><textarea placeholder="Garchomp @ Life Orb&#10;Ability: Rough Skin&#10;Level: 85&#10;Jolly Nature&#10;- Dragon Claw"></textarea><div class="actions">'+btn('applyPaste','Import team','primary')+'</div>')

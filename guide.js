@@ -127,7 +127,7 @@ function renderGuide(){
   const scaled=team.party.some(m=>m.offset!=null)
   const next=encounters[cursor+1],prev=encounters[cursor-1]
   const number=guideState.done.length
-  const party=btn('team','<span class="guideSprites">'+game.team.map(m=>img(m.species)).join('')+'</span><span>'+esc(watch?'Watching save':game.source)+'<small>Highest Lv. '+highest()+'</small></span>'+icon('ChevronDown',15),'guideParty','Inspect your current party')
+  const party=btn('team','<span class="guideSprites">'+game.team.map(m=>img(m.species)).join('')+'</span><span>'+esc(watch?syncLabel():game.source)+'<small>Highest Lv. '+highest()+'</small></span>'+icon('ChevronDown',15),'guideParty','Inspect your current party')
   const variants=row.labels?'<div class="variants"><span>'+(isRival(row)?'Rival’s starter':'Variant')+'</span>'+row.labels.map((label,i)=>'<button aria-pressed="'+(variant===i)+'" data-do="guidePick '+cursor+' '+row.keys[i]+'">'+esc(label)+'</button>').join('')+'</div>':''
   const search=btn('guideSearch',icon('Search',16)+'Find a battle','findBattle')
   const pos=$('.guideScroll')?.scrollTop

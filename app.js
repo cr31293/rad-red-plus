@@ -12,7 +12,8 @@ const color={Normal:'#a8adc0',Fire:'#ff8354',Water:'#57a8ff',Grass:'#6edb86',Ele
 const typeTag=t=>'<span class="type" style="--type:'+color[t]+'">'+esc(t)+'</span>'
 const abilityList=m=>radicalRedSaveConstants.abilitiesBySpecies[m.species]?.filter(Boolean)||[dex[m.species].abilities[0]]
 const modal=$('#modal')
-let battle,watch,timer,noticeTimer,filterList,statsOpen=false
+let battle,watch,noticeTimer,filterList,statsOpen=false
+const syncLabel=()=>watch?.retrying?'Retrying…':'Live sync'
 function toast(text){
   $('#toast').textContent=text
   $('#toast').classList.add('show')
@@ -143,11 +144,14 @@ function report(){
 }
 function render(){
   battle=calculateBattle()
+  const importButton=$('header [data-do=import]')
+  importButton.innerHTML=watch?icon('RefreshCw',18)+'<span>'+syncLabel()+'</span>':icon('Upload',18)+'<span>Import save</span>'
+  importButton.title=watch?'Manage sync for '+watch.handle.name:'Import save'
   const old=window.scrollY
   const panelTop=$('#effectsPanel')?.scrollTop||0
   const effects=effectsPanel()
   $('#app').innerHTML='<div class="matchup"><div class="heading"><h1>Damage Calculator</h1>'+btn('settings','<span class="dot"></span>'+game.mode+icon('ChevronDown',13),'mode')+
-    '<div class="spacer"></div>'+btn('team',watch?icon('RefreshCw',14)+'Watching save':esc(game.source),'source')+
+    '<div class="spacer"></div>'+btn('team',esc(game.source),'source')+
     btn('notes',icon('FileText',15)+'<span>Battle notes</span>','link '+(game.notes?.[game.key]?'hasNotes':''),'Trainer battle notes')+
     btn('reset',icon('RotateCcw',15)+'<span>Reset</span>','link','Reset matchup')+'</div>'+
     fieldBar()+(effectsWide.matches?'':effects)+'<div class="jumps">'+[0,1].map(s=>btn('jump '+s,img(active(s).species)+'<span>'+esc(active(s).species)+'</span>')).join('')+btn('jump 2',icon('Crosshair'),'','Jump to damage breakdown')+'</div>'+
