@@ -83,7 +83,7 @@ function boxActions(m,party,message){
   if(!pcSlot){
     if(!message&&!game.pc?.length&&game.source==='Sample team')
       return '<div><b>Import a save to see your PC</b><small>You can also select an empty slot to store a party member.</small></div>'
-    const hint=watch?.handle.partyOnly?'Live party only. Sync a save to refresh boxes.':watch?'File updates reload your team and PC.':'Changes only affect the calculator.'
+    const hint=watch?'File updates reload your team and PC.':'Changes only affect the calculator.'
     return '<div><b>'+esc(message||'Select a party member and a box slot')+'</b><small>'+hint+'</small></div>'
   }
   if(!m)return '<div><b>Empty slot '+pcSlot+'</b><small>'+
@@ -142,24 +142,18 @@ function settings(){
     '<div class="actions">'+btn('about','Data & mechanics','link')+btn('close','Done','primary')+'</div>')
 }
 function imports(){
-  const ipad=!!window.radRedIPad,canSync=ipad||typeof window.showOpenFilePicker==='function'
+  const canSync=typeof window.showOpenFilePicker==='function'
   panel(watch?'Live sync':'Import save',
     (watch?'<div class="rule"><b style="overflow-wrap:anywhere">'+esc(watch.handle.name)+'</b><p>'+
       (watch.retrying?'Waiting for party data. Your last team is still loaded.':'Checking for party changes every second while this page is open.')+'</p>'+
       btn('stop','Stop syncing','secondary wide')+'</div>':'')+
-    (ipad?'<p>Keep RetroArch and the calculator open together. Party changes replace team edits. Reconnect when you reopen the calculator.</p>'+
-      btn('retroarch',icon('Zap',26)+'<b>Connect to RetroArch</b><small>Live party · No in-game save needed</small>','drop')+
-      '<p>Run the game in mGBA. In RetroArch, enable <b>Settings → Network → Network Commands</b> on port 55355 if available. Use offline or on trusted Wi-Fi only. Turn it off when done.</p>'+
-      '<h3>Sync party and PC boxes after saving</h3><p>Choose the original .srm in RetroArch’s saves folder. Save in-game to update, or choose a .state and overwrite the same slot.</p>'+
-      btn('watch',icon('RefreshCw')+'Choose save &amp; sync','secondary wide') :
     '<p>'+(canSync?'Choose the file your emulator overwrites. Save in-game to refresh your party and PC boxes automatically, or overwrite the same state slot. Changes replace team edits.':'Load your party and PC boxes from a save or state. This replaces both in the calculator.')+' The file stays on this device.</p>'+
     btn(canSync?'watch':'browse',icon(canSync?'RefreshCw':'FileUp',26)+'<b>'+(canSync?(watch?'Sync a different file':'Choose save &amp; sync'):'Choose save or drop it here')+'</b><small>.srm · .state · .sav · .svs · .sgm · .ss0–9</small>','drop')+
-    (canSync?'<p>Dropping a file here also starts sync when supported. Reconnect after reloading.</p>':''))+
+    (canSync?'<p>Dropping a file here also starts sync when supported. Reconnect after reloading.</p>':'')+
     (canSync?btn('browse',icon('FileUp')+'Import once','secondary wide'):'')+
-    (ipad?'':'<h3>RetroArch on iPad</h3><p>For a snapshot, save in-game and choose the game’s .srm under On My iPad → RetroArch.</p>'+
-    (document.body.hasAttribute('data-ipad-download')?'<p><a href="rad-red-plus-ipad.zip" download style="color:var(--blue)">Download iPad live sync (.zip)</a> · Experimental</p><p>Unzip in Files, open Rad Red Plus.swiftpm in Apple’s Swift Playground and tap Run. Keep both apps visible. Choose Import save to connect to mGBA or sync a save. The iPad edition has separate teams and notes.</p>':'')+
+    '<h3>RetroArch on iPad</h3><p>Save in-game and choose the game’s .srm under On My iPad → RetroArch. In Safari, choose the file again after saving to refresh your party and PC boxes.</p>'+
     '<h3>Delta on iPhone or iPad</h3><p>Long-press the game, then choose Manage Save File → Export Save File. Save to Files and choose it above. For a snapshot, open Save States, long-press a state and export it. Re-import after each update.</p>'+
-    '<h3>VisualBoyAdvance</h3><p>Choose the game’s .sav or a .sgm state. Unsaved changes stay in the emulator.</p>')+
+    '<h3>VisualBoyAdvance</h3><p>Choose the game’s .sav or a .sgm state. Unsaved changes stay in the emulator.</p>'+
     btn('paste','Paste Showdown sets instead','link'))
 }
 function about(){

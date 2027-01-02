@@ -1,6 +1,5 @@
 function stopWatch(){
   clearInterval(watch?.timer)
-  watch?.handle.release?.()
   watch=null
 }
 function replaceTeam(team,source,live=false,pc){
@@ -57,7 +56,7 @@ async function refreshSave(){
     // Comparing with the last import lets calculator edits survive unrelated writes.
     const snapshot=JSON.stringify(result)
     if(current.snapshot!==snapshot){
-      replaceTeam(result.team,result.format,true,current.handle.partyOnly?undefined:result.pc)
+      replaceTeam(result.team,result.format,true,result.pc)
       current.snapshot=snapshot
     }else if(retrying)render()
   }catch(e){
@@ -81,16 +80,14 @@ async function importSave(file,handle=null){
     watch={handle,stamp:file.lastModified,size:file.size,snapshot:JSON.stringify(result),failures:0}
     watch.timer=setInterval(refreshSave,1000)
   }
-  replaceTeam(result.team,result.format,false,handle?.partyOnly?undefined:result.pc)
+  replaceTeam(result.team,result.format,false,result.pc)
 }
-async function startWatch(direct=false){
-  let handle
+async function startWatch(){
   try{
-    handle=window.radRedIPad?await radRedIPad.connect(direct):(await window.showOpenFilePicker({multiple:false}))[0]
+    const [handle]=await window.showOpenFilePicker({multiple:false})
     if(!handle)return
     await importSave(await handle.getFile(),handle)
   }catch(e){
-    handle?.release?.()
     showError(e)
   }
 }
@@ -222,7 +219,6 @@ function action(command){
     case 'trait':return traitPicker(s,b)
     case 'browse':return $('#savefile').click()
     case 'watch':return startWatch()
-    case 'retroarch':return startWatch(true)
     case 'stop':stopWatch();toast('Sync stopped · Current team kept');break
     case 'export':return panel('Showdown export','<textarea readonly>'+esc(asText())+'</textarea><div class="actions">'+btn('copyTeam',icon('Copy')+'Copy team','primary')+'</div>')
     case 'copyTeam':return clip(asText())
